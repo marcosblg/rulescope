@@ -520,8 +520,8 @@ function expose(o,M,fw){
       :[`Redirige todos los puertos${to} desde cualquier origen.`,`Forwards every port${to} from any source.`]};
   const names=SVC.filter(([n,pr])=>protoHas(p,pr)&&hits(D,n)).map(s=>s[2]);
   if(fw&&(o.dst.any&&!o.dst.not||o.dst.kind==="self")&&protoHas(p,"tcp")){
-    if(hits(D,M.fw.gui))names.push(L("web del firewall","firewall web UI"));
-    if(hits(D,M.fw.ssh))names.push(L("SSH del firewall","firewall SSH"));
+    if(hits(D,M.fw.gui))names.push(L("la web del firewall","the firewall web UI"));
+    if(hits(D,M.fw.ssh))names.push(L("el SSH del firewall","the firewall SSH"));
   }
   const u=[...new Set(names)],list=u.slice(0,6).join(", ")+(u.length>6?"…":"");
   let x=null;
