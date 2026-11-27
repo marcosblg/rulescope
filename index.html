@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>RuleScope — auditor de reglas de firewall</title>
+<style>
+/* Guía visual Scope (variables de CertScope). Gravedad: crítica rojo, alta naranja, media ámbar, baja gris. */
+:root{
+  --bg:#0e131c; --side:#131a26; --panel:#1a2233; --raise:#212b40; --hover:#212b40; --sel:#28344d;
+  --line:#2a3650; --line2:#3a4866;
+  --tx:#eaf0fb; --tx2:#b3c1da; --tx3:#8797b5;
+  --acc:#59a9ff; --accbg:#16375c; --accbd:#3d7ab8;
+  --ok:#2fd07a; --warn:#ffb020; --bad:#ff5c6c;
+  --okbg:#2fd07a1a; --warnbg:#ffb0201f; --badbg:#ff5c6c1f; --warnbd:#ffb02088; --badbd:#ff5c6c88;
+  --hi:#ff8a3d; --hibg:#ff8a3d1f;
+  --sh:0 14px 40px -22px #000;
+  --f:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --m:"JetBrains Mono","Cascadia Mono",Consolas,ui-monospace,monospace;
+  color-scheme:dark;
+}
+html[data-theme="light"]{
+  --bg:#eaeef5; --side:#e2e8f1; --panel:#ffffff; --raise:#ffffff; --hover:#f1f4fa; --sel:#dceaff;
+  --line:#d3dbe7; --line2:#b9c6d8;
+  --tx:#111827; --tx2:#4a5772; --tx3:#6b7a94;
+  --acc:#1f6fd0; --accbg:#dceaff; --accbd:#7fb1ec;
+  --ok:#12a355; --warn:#b26a00; --bad:#c62b3c;
+  --okbg:#12a3551a; --warnbg:#b26a001a; --badbg:#c62b3c1a; --warnbd:#b26a0066; --badbd:#c62b3c66;
+  --hi:#c2410c; --hibg:#c2410c1a;
+  --sh:0 10px 30px -18px #7b88a0;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:13px/1.45 var(--f);font-feature-settings:"cv11","ss01","tnum";-webkit-font-smoothing:antialiased;overflow:hidden;
+  display:grid;grid-template-rows:40px minmax(0,1fr) 24px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+select{background:var(--bg);border:1px solid var(--line2);border-radius:6px;height:24px;font-size:12px;padding:0 4px}
+svg.i{width:14px;height:14px;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.mono{font-family:var(--m);font-size:12px}
+.mut{color:var(--tx3)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:6px;border:3px solid var(--bg)}
+:focus-visible{outline:1.5px solid var(--tx2);outline-offset:1px}
+.sv4{color:var(--bad)}.sv3{color:var(--hi)}.sv2{color:var(--warn)}.sv1{color:var(--tx3)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:0 0 auto;background:currentColor}
+.chip{display:inline-flex;align-items:center;gap:5px;font-weight:500;white-space:nowrap}
+
+#top{display:flex;align-items:center;gap:8px;padding:0 10px 0 14px;border-bottom:1px solid var(--line);background:var(--side);min-width:0}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;letter-spacing:-.1px;flex:0 0 auto}
+.brand svg{width:16px;height:16px}
+#ver{color:var(--tx3);font-weight:400;border-radius:4px;padding:0 3px}
+#ver:hover{color:var(--tx);background:var(--hover)}
+#crumb{color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:10px;min-width:0}
+.sp{flex:1}
+.b{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border:1px solid var(--line2);border-radius:6px;color:var(--tx2);font-weight:500;white-space:nowrap;flex:0 0 auto}
+.b:hover{background:var(--hover);color:var(--tx)}
+.b:disabled{opacity:.45;cursor:default}
+.b.pri{background:var(--accbg);color:var(--acc);border-color:var(--accbd)}
+.b.pri:hover{opacity:.88;background:var(--accbg);color:var(--acc)}
+.b.ic{width:26px;padding:0;justify-content:center}
+.seg{display:flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden;height:26px;flex:0 0 auto}
+.seg button{padding:0 8px;color:var(--tx3);font-weight:500;font-size:12px}
+.seg button:hover{color:var(--tx)}
+.seg button.on{background:var(--sel);color:var(--tx)}
+.menu{position:fixed;display:none;min-width:270px;background:var(--raise);border:1px solid var(--line2);border-radius:8px;padding:4px;z-index:65;box-shadow:0 18px 50px -18px #000a}
+.menu.on{display:block}
+.menu button{display:flex;width:100%;gap:10px;align-items:flex-start;padding:7px 9px;border-radius:5px;color:var(--tx);text-align:left}
+.menu button svg{margin-top:2px;color:var(--tx3)}
+.menu button:hover{background:var(--hover)}
+.menu small{display:block;color:var(--tx3);font-size:11.5px}
+
+#main{overflow:auto;min-height:0;padding:0 18px 30px}
+#bar{display:flex;align-items:center;gap:16px;padding:0 12px;border-top:1px solid var(--line);background:var(--side);color:var(--tx3);font-size:11.5px;white-space:nowrap;overflow:hidden}
+
+/* portada */
+.drop{max-width:620px;margin:9vh auto 0;border:1.5px dashed var(--line2);border-radius:12px;padding:34px 30px;text-align:center;background:var(--panel)}
+.drop.over,body.over .drop{border-color:var(--acc);background:var(--accbg)}
+.drop h2{margin:0 0 6px;font-size:17px;font-weight:600}
+.drop p{margin:6px 0;color:var(--tx2)}
+.drop .btns{display:flex;gap:8px;justify-content:center;margin:18px 0 10px}
+.drop .hint{color:var(--tx3);font-size:12px;text-align:left;margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+.drop .hint li{margin:3px 0}
+.err{color:var(--bad);background:var(--badbg);border:1px solid var(--badbd);border-radius:8px;padding:8px 12px;margin-top:14px;text-align:left}
+
+/* análisis */
+.head{display:flex;align-items:flex-end;gap:16px;padding:16px 0 4px}
+.head h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-.2px}
+.head p{margin:2px 0 0;color:var(--tx3);font-size:12px}
+.notes{margin:8px 0 0;color:var(--tx3);font-size:12px}
+.notes summary{cursor:pointer;color:var(--warn)}
+.notes ul{margin:4px 0;padding-left:18px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 4px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.card:hover{border-color:var(--line2)}
+.card.on{border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
+.card b{font-size:24px;font-weight:600;line-height:1.15;font-family:var(--m)}
+.card span{color:var(--tx2);font-size:12px;display:flex;align-items:center;gap:6px}
+.card.zero b{color:var(--tx3)}
+h2.sec{font-size:13px;font-weight:600;margin:22px 0 8px;display:flex;align-items:center;gap:10px}
+h2.sec .n{font:12px var(--m);color:var(--tx3);font-weight:400}
+.tools{display:flex;gap:8px;align-items:center;margin-left:auto;font-weight:400}
+.fwrap{display:flex;align-items:center;gap:6px;height:24px;width:220px;padding:0 4px 0 8px;border:1px solid var(--line2);border-radius:6px;color:var(--tx3);background:var(--bg)}
+.fwrap input{flex:1;min-width:0;background:none;border:0;outline:none;font-size:12px;color:var(--tx)}
+label.ck{display:flex;align-items:center;gap:5px;color:var(--tx2);font-size:12px;cursor:pointer}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:auto}
+table.grid{width:100%;border-collapse:collapse}
+.grid th{position:sticky;top:0;background:var(--panel);text-align:left;font-weight:500;font-size:11.5px;color:var(--tx3);padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.grid td{padding:5px 10px;border-bottom:1px solid var(--line);color:var(--tx2);vertical-align:top}
+.grid tr:last-child td{border-bottom:0}
+.grid tbody tr:hover td{background:var(--hover)}
+.grid tr.click{cursor:pointer}
+.grid td.nw{white-space:nowrap}
+.grid td.ds{color:var(--tx);max-width:320px}
+.grid tr.off td{opacity:.5;text-decoration:line-through}
+.grid tr.off td.mk{opacity:1;text-decoration:none}
+.grid tr.ifh td{background:var(--side);color:var(--tx);font-weight:600;padding:7px 10px}
+.grid tr.ifh .tag{font:500 10.5px var(--f);color:var(--tx3);border:1px solid var(--line2);border-radius:4px;padding:0 5px;margin-left:6px}
+.grid tr.flash td{background:var(--sel)!important;transition:background .2s}
+.grid tr.f4 td:first-child{box-shadow:inset 3px 0 var(--bad)}
+.grid tr.f3 td:first-child{box-shadow:inset 3px 0 var(--hi)}
+.grid tr.f2 td:first-child{box-shadow:inset 3px 0 var(--warn)}
+.grid tr.f1 td:first-child{box-shadow:inset 3px 0 var(--line2)}
+.act-pass{color:var(--ok)}.act-block,.act-reject{color:var(--bad)}.act-match{color:var(--acc)}
+.mk .dot{margin-right:3px}
+.empty{padding:18px;color:var(--tx3);text-align:center}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:22px 0 10px;align-items:flex-end}
+.tabs>button{height:30px;padding:0 10px;color:var(--tx3);font-weight:500;border-bottom:1.5px solid transparent;margin-bottom:-1px}
+.tabs>button:hover{color:var(--tx)}
+.tabs>button.on{color:var(--tx);border-color:var(--acc)}
+.tabs .tools{padding-bottom:5px}
+.cmp{background:var(--panel);border:1px solid var(--accbd);border-radius:10px;padding:12px 14px;margin-top:14px}
+.cmp h3{margin:0 0 8px;font-size:13px;display:flex;align-items:center;gap:8px}
+.cmp .kp{display:flex;gap:18px;flex-wrap:wrap;color:var(--tx2);margin-bottom:8px}
+.cmp .kp b{font-family:var(--m);color:var(--tx)}
+.cmp .grid td,.cmp .grid th{background:transparent}
+.add{color:var(--ok)}.del{color:var(--bad)}.chg{color:var(--warn)}
+
+#veil{position:fixed;inset:0;background:#0000007a;display:none;align-items:flex-start;justify-content:center;padding:7vh 16px 24px;z-index:70;overflow:auto}
+html[data-theme="light"] #veil{background:#18181b33}
+#veil.on{display:flex}
+.modal{width:600px;max-width:100%;background:var(--raise);border:1px solid var(--line2);border-radius:10px;box-shadow:0 24px 70px -20px #000c}
+.modal h3{margin:0;padding:13px 18px;font-size:14px;font-weight:600;border-bottom:1px solid var(--line)}
+.modal .body{padding:14px 18px;display:grid;gap:10px}
+.modal .body h4{margin:6px 0 0;font-size:13px}
+.modal .body ul{margin:0;padding-left:18px;color:var(--tx2)}
+.modal textarea{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line2);border-radius:6px;font:11.5px var(--m)}
+.modal .foot{display:flex;gap:8px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
+#toast{position:fixed;bottom:36px;left:50%;transform:translate(-50%,8px);opacity:0;pointer-events:none;background:var(--raise);border:1px solid var(--line2);border-radius:8px;padding:8px 12px;z-index:90;transition:.15s;box-shadow:0 12px 40px -16px #000a}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+#print{display:none}
+@media print{
+  body{display:block;overflow:visible;background:#fff}
+  body>*:not(#print){display:none!important}
+  #print{display:block;font:9pt/1.4 "Segoe UI",system-ui,sans-serif;color:#000}
+  #print h1{font-size:16pt;margin:0 0 1mm}
+  #print h2{font-size:11pt;margin:7mm 0 2mm}
+  #print .meta{color:#555;font-size:8.5pt}
+  #print table{width:100%;border-collapse:collapse;font-size:8pt}
+  #print th,#print td{border-bottom:.3mm solid #ddd;padding:1.1mm 1.5mm;text-align:left;vertical-align:top}
+  #print th{color:#555;font-weight:600}
+  #print .p4{color:#c62828;font-weight:600}#print .p3{color:#c2410c;font-weight:600}#print .p2{color:#9a5b00;font-weight:600}#print .p1{color:#555}
+  #print .kp{display:flex;gap:4mm;margin:4mm 0}
+  #print .kp div{border:.3mm solid #ccc;border-radius:2mm;padding:2mm 4mm;font-size:8.5pt;color:#555}
+  #print .kp b{display:block;font-size:14pt;color:#000}
+  #print tr{break-inside:avoid}
+  @page{size:A4 landscape;margin:12mm}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="13" height="13" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 6h7M4.5 8.5h4.5M4.5 11h6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  <symbol id="down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+  <symbol id="export" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3M3 10v3h10v-3"/></symbol>
+  <symbol id="upload" viewBox="0 0 16 16"><path d="M8 2v8M5 7l3 3 3-3M3 10v3h10v-3"/></symbol>
+  <symbol id="moon" viewBox="0 0 16 16"><path d="M13 9.5A5.5 5.5 0 016.5 3a5.5 5.5 0 106.5 6.5z"/></symbol>
+  <symbol id="sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></symbol>
+  <symbol id="file" viewBox="0 0 16 16"><path d="M9 2H4.5A1.5 1.5 0 003 3.5v9A1.5 1.5 0 004.5 14h7a1.5 1.5 0 001.5-1.5V6L9 2z"/><path d="M9 2v4h4"/></symbol>
+  <symbol id="table" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.2"/><path d="M2.5 6.5h11M2.5 9.75h11M6.5 3v10"/></symbol>
+  <symbol id="diff" viewBox="0 0 16 16"><path d="M5 2.5v11M11 2.5v11M2.5 5H7.5M8.5 11h5M11 8.5v5"/></symbol>
+  <symbol id="copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.3"/><path d="M10.5 5.5v-2a1 1 0 00-1-1h-6a1 1 0 00-1 1v6a1 1 0 001 1h2"/></symbol>
+  <symbol id="x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+</svg>
+
+<header id="top">
+  <div class="brand"><svg><use href="#logo"/></svg>RuleScope <button id="ver"></button></div>
+  <div id="crumb"></div>
+  <div class="sp"></div>
+  <button class="b" id="openBtn"><svg class="i"><use href="#upload"/></svg><span></span></button>
+  <button class="b" id="cmpBtn" disabled><svg class="i"><use href="#diff"/></svg><span></span></button>
+  <button class="b" id="expBtn" disabled><svg class="i"><use href="#export"/></svg><span></span><svg class="i"><use href="#down"/></svg></button>
+  <div class="seg" id="lang"><button data-l="es" title="Español">ES</button><button data-l="en" title="English">EN</button></div>
+  <button class="b ic" id="theme"><svg class="i"><use href="#moon"/></svg></button>
+</header>
+<div class="menu" id="expMenu"></div>
+<main id="main"><div id="view"></div></main>
+<footer id="bar"><span id="ro"></span><span class="sp"></span><span id="counts"></span></footer>
+<div id="veil"><div class="modal" id="modal"></div></div>
+<div id="toast"></div>
+<div id="print"></div>
+<input type="file" id="file" accept=".xml,text/xml,application/xml" hidden>
+
+<script type="text/plain" id="sample"><?xml version="1.0"?>
+<!-- Configuración inventada para pruebas de RuleScope. IPs de documentación (RFC 5737). -->
+<pfsense>
+	<version>23.3</version>
+	<system>
+		<hostname>fw-oficina</hostname>
+		<domain>ejemplo.lan</domain>
+		<webgui><protocol>https</protocol><port>8443</port></webgui>
+		<ssh><enable>enabled</enable></ssh>
+	</system>
+	<interfaces>
+		<wan><enable></enable><if>em0</if><descr>WAN</descr><ipaddr>dhcp</ipaddr><gateway>WAN_DHCP</gateway></wan>
+		<lan><enable></enable><if>em1</if><descr>LAN</descr><ipaddr>192.168.10.1</ipaddr><subnet>24</subnet></lan>
+		<opt1><enable></enable><if>em2</if><descr>CAMARAS</descr><ipaddr>192.168.20.1</ipaddr><subnet>24</subnet></opt1>
+	</interfaces>
+	<aliases>
+		<alias><name>OFICINA_REMOTA</name><type>host</type><address>203.0.113.25 203.0.113.26</address><descr>Sede de Murcia</descr></alias>
+		<alias><name>PUERTOS_WEB</name><type>port</type><address>80 443</address><descr>HTTP y HTTPS</descr></alias>
+		<alias><name>GESTORIA</name><type>network</type><address>198.51.100.0/28</address><descr>Asesoría externa</descr></alias>
+		<alias><name>VIEJO_SERVIDOR</name><type>host</type><address></address><descr>Servidor retirado</descr></alias>
+		<alias><name>SIN_USO</name><type>host</type><address>192.168.10.99</address><descr>Impresora antigua</descr></alias>
+	</aliases>
+	<nat>
+		<rule>
+			<source><any></any></source>
+			<destination><network>wanip</network><port>3389</port></destination>
+			<protocol>tcp</protocol><target>192.168.10.20</target><local-port>3389</local-port>
+			<interface>wan</interface><descr>Escritorio remoto servidor</descr>
+			<associated-rule-id>nat_6512a1b2c3d41</associated-rule-id>
+		</rule>
+		<rule>
+			<source><any></any></source>
+			<destination><network>wanip</network><port>443</port></destination>
+			<protocol>tcp</protocol><target>192.168.10.30</target><local-port>443</local-port>
+			<interface>wan</interface><descr>Web corporativa</descr>
+			<associated-rule-id>nat_6512a1b2c3d42</associated-rule-id>
+		</rule>
+		<rule>
+			<source><address>OFICINA_REMOTA</address></source>
+			<destination><network>wanip</network><port>5001</port></destination>
+			<protocol>tcp</protocol><target>192.168.10.40</target><local-port>5001</local-port>
+			<interface>wan</interface><descr>NAS desde Murcia</descr>
+			<associated-rule-id>pass</associated-rule-id>
+		</rule>
+		<rule>
+			<disabled></disabled>
+			<source><any></any></source>
+			<destination><network>wanip</network><port>21</port></destination>
+			<protocol>tcp</protocol><target>192.168.10.20</target><local-port>21</local-port>
+			<interface>wan</interface><descr>FTP antiguo</descr>
+		</rule>
+	</nat>
+	<filter>
+		<rule>
+			<tracker>1000000101</tracker><type>pass</type><interface>wan</interface><ipprotocol>inet</ipprotocol><protocol>udp</protocol>
+			<source><any></any></source><destination><network>wanip</network><port>1194</port></destination>
+			<log></log><descr>OpenVPN teletrabajo</descr>
+		</rule>
+		<rule>
+			<tracker>1000000102</tracker><type>pass</type><interface>wan</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>
+			<source><any></any></source><destination><address>192.168.10.20</address><port>3389</port></destination>
+			<log></log><descr>NAT Escritorio remoto servidor</descr>
+			<associated-rule-id>nat_6512a1b2c3d41</associated-rule-id>
+		</rule>
+		<rule>
+			<tracker>1000000103</tracker><type>pass</type><interface>wan</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>
+			<source><any></any></source><destination><network>wanip</network><port>8443</port></destination>
+			<log></log><descr>Acceso remoto a la web del firewall</descr>
+		</rule>
+		<rule>
+			<tracker>1000000104</tracker><type>pass</type><interface>wan</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>
+			<source><address>OFICINA_REMOTA</address></source><destination><any></any><port>22</port></destination>
+			<log></log><descr>SSH desde Murcia</descr>
+		</rule>
+		<rule>
+			<tracker>1000000105</tracker><type>pass</type><interface>wan</interface><ipprotocol>inet</ipprotocol><protocol>tcp/udp</protocol>
+			<source><any></any></source><destination><address>192.168.10.60</address><port>10000-20000</port></destination>
+			<descr>Centralita VoIP (RTP)</descr>
+		</rule>
+		<rule>
+			<tracker>1000000106</tracker><type>pass</type><interface>wan</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>
+			<source><address>GESTORIA</address></source><destination><address>192.168.10.50</address><port>3306</port></destination>
+			<log></log><descr>Base de datos para la gestoría</descr>
+		</rule>
+		<rule>
+			<tracker>1000000107</tracker><type>pass</type><interface>wan</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>
+			<source><any></any></source><destination><address>192.168.10.30</address><port>PUERTOS_WEB</port></destination>
+			<log></log><descr>NAT Web corporativa</descr>
+			<associated-rule-id>nat_6512a1b2c3d42</associated-rule-id>
+		</rule>
+		<rule>
+			<tracker>1000000108</tracker><type>pass</type><interface>wan</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>
+			<source><any></any></source><destination><address>192.168.10.30</address><port>PUERTOS_WEB</port></destination>
+			<log></log><descr>Web corporativa (copia)</descr>
+		</rule>
+		<rule>
+			<tracker>1000000109</tracker><type>pass</type><interface>wan</interface><ipprotocol>inet46</ipprotocol>
+			<source><any></any></source><destination><any></any></destination>
+			<log></log><descr>Prueba proveedor - QUITAR</descr>
+		</rule>
+		<rule>
+			<tracker>1000000201</tracker><type>pass</type><interface>lan</interface><ipprotocol>inet</ipprotocol>
+			<source><network>lan</network></source><destination><any></any></destination>
+			<descr>Default allow LAN to any rule</descr>
+		</rule>
+		<rule>
+			<tracker>1000000202</tracker><type>block</type><interface>lan</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>
+			<source><network>lan</network></source><destination><any></any><port>25</port></destination>
+			<log></log><descr>Bloquear SMTP saliente</descr>
+		</rule>
+		<rule>
+			<tracker>1000000203</tracker><type>block</type><interface>lan</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>
+			<disabled></disabled>
+			<source><address>VIEJO_SERVIDOR</address></source><destination><any></any><port>6881-6889</port></destination>
+			<descr>Antiguo: bloqueo P2P</descr>
+		</rule>
+		<rule>
+			<tracker>1000000301</tracker><type>pass</type><interface>opt1</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>
+			<source><network>opt1</network></source><destination><address>192.168.10.5</address><port>443</port></destination>
+		</rule>
+		<rule>
+			<tracker>1000000302</tracker><type>block</type><interface>opt1</interface><ipprotocol>inet</ipprotocol>
+			<source><network>opt1</network></source><destination><any></any></destination>
+			<log></log><descr>Cámaras sin Internet</descr>
+		</rule>
+	</filter>
+</pfsense></script>
+<script>
+"use strict";
+const VERSION="1.0",LK="rulescope.lang",TK="rulescope.theme",VK="rulescope.ver";
+let LANG="es";
+try{const s=localStorage.getItem(LK);LANG=s==="en"||s==="es"?s:((navigator.language||"es").toLowerCase().startsWith("es")?"es":"en");}catch(e){}
+const L=(es,en)=>LANG==="en"?en:es;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ico=n=>`<svg class="i"><use href="#${n}"/></svg>`;
+const todayIso=()=>new Date().toISOString().slice(0,10);
+
+/* ================= importador: config.xml → modelo =================
+   Se valida todo antes de usarlo. Solo se leen interfaces, alias, reglas y NAT:
+   usuarios, hashes, claves y certificados del config.xml no se copian al modelo. */
+const MAXB=50*1024*1024,MAXR=20000;
+const NAME=/^[A-Za-z0-9_]{1,63}$/;
+const IP4=/^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}(\/(3[0-2]|[12]?\d))?$/;
+const IP6=/^[0-9a-f:.]+(\/(12[0-8]|1[01]\d|[1-9]?\d))?$/i;
+const IPR=/^(\d{1,3}\.){3}\d{1,3}-(\d{1,3}\.){3}\d{1,3}$/;
+const isIP=s=>IP4.test(s)||(s.includes(":")&&IP6.test(s))||IPR.test(s);
+const PN={ftp:21,ssh:22,telnet:23,smtp:25,domain:53,dns:53,http:80,pop3:110,ntp:123,imap:143,snmp:161,ldap:389,https:443,"microsoft-ds":445,smb:445,imaps:993,pop3s:995,"ms-sql-s":1433,mysql:3306,"ms-wbt-server":3389,rdp:3389,postgresql:5432,vnc:5900};
+function bad(code,es,en){const e=new Error(L(es,en));e.code=code;return e;}
+const kids=(el,n)=>el?[...el.children].filter(c=>c.nodeName===n):[];
+const kid=(el,n)=>kids(el,n)[0]||null;
+const tx=(el,n)=>{const k=kid(el,n);return k?k.textContent.trim():"";};
+const flag=(el,n)=>{const k=kid(el,n);return !!k&&k.textContent.trim()!=="0";};
+const path=(el,...ns)=>ns.reduce((e,n)=>e&&kid(e,n),el);
+const clip=(s,n=300)=>s.length>n?s.slice(0,n)+"…":s;
+
+/* un token de puerto: [[a,b]] si vale, "bad" si es un número fuera de rango, null si no es puerto (alias) */
+function portTok(t){
+  let m=/^(\d+)(?:[-:](\d+))?$/.exec(t);
+  if(m){const a=+m[1],b=m[2]?+m[2]:a;return a>=1&&b<=65535&&a<=b?[[a,b]]:"bad";}
+  return PN[t.toLowerCase()]?[[PN[t.toLowerCase()],PN[t.toLowerCase()]]]:null;
+}
+/* null = cualquier puerto; [[a,b]…] = rangos; "?" = no se puede saber (alias de URL, alias desconocido) */
+function resolvePorts(raw,AL,strict,depth=0){
+  if(!raw||raw==="any")return null;
+  const out=[];
+  for(const t of raw.split(/[\s,]+/).filter(Boolean)){
+    const r=portTok(t);
+    if(r==="bad"){if(strict)throw bad("port","Puerto no válido: "+clip(t,40),"Invalid port: "+clip(t,40));return "?";}
+    if(r){out.push(...r);continue;}
+    const al=AL.get(t);
+    if(!al||al.type!=="port"||depth>8)return "?";
+    const p=resolvePorts(al.items.join(" "),AL,false,depth+1);
+    if(p===null||p==="?")return p;
+    out.push(...p);
+  }
+  return out.length?out:null;
+}
+function addrOf(el){
+  if(!el)return {any:true,not:false,kind:"",v:"",praw:"",ports:null};
+  const not=flag(el,"not"),ad=tx(el,"address"),nw=tx(el,"network");
+  let kind="",v="";
+  if(kid(el,"any")&&tx(el,"any")!=="0"){}
+  else if(ad){
+    if(isIP(ad))kind="addr";else if(NAME.test(ad))kind="alias";
+    else throw bad("addr","Dirección no válida: "+clip(ad,60),"Invalid address: "+clip(ad,60));
+    v=ad;
+  }else if(nw){
+    if(!/^[A-Za-z0-9_()\-.]{1,40}$/.test(nw))throw bad("addr","Red no válida: "+clip(nw,60),"Invalid network: "+clip(nw,60));
+    kind=/^\(self\)$|ip$/.test(nw)?"self":"net";v=nw;
+  }
+  return {any:!kind,not,kind,v,praw:clip(tx(el,"port"),120),ports:null};
+}
+function checkIfs(s){
+  const a=s.split(",").map(x=>x.trim()).filter(Boolean);
+  if(!a.length||a.some(x=>!/^[A-Za-z0-9_.\-]{1,32}$/.test(x)))throw bad("if","Interfaz no válida: "+clip(s,40),"Invalid interface: "+clip(s,40));
+  return a;
+}
+function checkProto(p){
+  p=(p||"any").toLowerCase();
+  if(!/^[a-z0-9\/\-]{1,24}$/.test(p))throw bad("proto","Protocolo no válido: "+clip(p,30),"Invalid protocol: "+clip(p,30));
+  return p;
+}
+function ruleOf(e){
+  const action=(tx(e,"type")||"pass").toLowerCase();
+  if(!/^(pass|block|reject|match)$/.test(action))throw bad("act","Acción no válida: "+clip(action,30),"Invalid action: "+clip(action,30));
+  const ifs=checkIfs(tx(e,"interface")),floating=tx(e,"floating")==="yes"||ifs.length>1;
+  const tr=tx(e,"tracker"),uu=e.getAttribute("uuid")||"";
+  return {id:"",seq:0,key:/^\d{1,20}$/.test(tr)?tr:/^[0-9a-f-]{36}$/i.test(uu)?uu:"",
+    action,ifs,iface:ifs.join(","),floating,quick:!floating||flag(e,"quick"),dir:tx(e,"direction").toLowerCase(),
+    ipp:tx(e,"ipprotocol")||"inet",proto:checkProto(tx(e,"protocol")),icmp:clip(tx(e,"icmptype"),40),
+    src:addrOf(kid(e,"source")),dst:addrOf(kid(e,"destination")),
+    log:flag(e,"log"),disabled:flag(e,"disabled"),descr:clip(tx(e,"descr")),
+    assoc:clip(tx(e,"associated-rule-id"),64),cond:!!(tx(e,"sched")||tx(e,"tagged")||tx(e,"os"))};
+}
+function natOf(e){
+  const target=tx(e,"target"),lport=tx(e,"local-port");
+  if(!(isIP(target)||NAME.test(target)))throw bad("target","Destino NAT no válido: "+clip(target,60),"Invalid NAT target: "+clip(target,60));
+  if(lport&&!/^[A-Za-z0-9_]+$/.test(lport)&&portTok(lport)===null||portTok(lport)==="bad")throw bad("port","Puerto local no válido: "+clip(lport,40),"Invalid local port: "+clip(lport,40));
+  const ifs=checkIfs(tx(e,"interface")||"wan");
+  return {id:"",seq:0,kind:"pf",ifs,iface:ifs.join(","),proto:checkProto(tx(e,"protocol")),
+    src:addrOf(kid(e,"source")),dst:addrOf(kid(e,"destination")),target,lport:clip(lport,40),
+    disabled:flag(e,"disabled"),descr:clip(tx(e,"descr")),assoc:clip(tx(e,"associated-rule-id"),64)};
+}
+function aliasOf(e,mvc){
+  const name=tx(e,"name");
+  if(!NAME.test(name))throw bad("alias","Nombre de alias no válido: "+clip(name,40),"Invalid alias name: "+clip(name,40));
+  const raw=mvc?tx(e,"content"):tx(e,"address");
+  return {id:"",name,type:(tx(e,"type")||"host").toLowerCase().slice(0,24),
+    items:raw.split(/[\s,]+/).filter(Boolean).slice(0,5000).map(s=>clip(s,255)),
+    descr:clip(tx(e,mvc?"description":"descr")),enabled:!mvc||tx(e,"enabled")!=="0",refs:0};
+}
+function parseConfig(text,file){
+  if(typeof text!=="string"||!text.trim())throw bad("empty","El archivo está vacío.","The file is empty.");
+  if(text.length>MAXB)throw bad("size","El archivo pasa de 50 MB.","The file is over 50 MB.");
+  if(/^-{3,}\s*BEGIN config\.xml/m.test(text))throw bad("enc","Es una copia cifrada. Descárgala de nuevo sin marcar «Cifrar».","It's an encrypted backup. Download it again without ticking \"Encrypt\".");
+  if(/<!DOCTYPE|<!ENTITY/i.test(text))throw bad("dtd","El XML trae DOCTYPE o entidades: no se procesa por seguridad.","The XML has a DOCTYPE or entities: refused for safety.");
+  const doc=new DOMParser().parseFromString(text,"application/xml");
+  if(doc.getElementsByTagName("parsererror").length)throw bad("xml","No es un XML válido.","It's not valid XML.");
+  const root=doc.documentElement,vendor={pfsense:"pfSense",opnsense:"OPNsense"}[root.nodeName];
+  if(!vendor)throw bad("root","No es un config.xml de pfSense ni de OPNsense.","It's not a pfSense or OPNsense config.xml.");
+  const warn=[],sys=kid(root,"system"),M={v:1,file:clip(String(file||"config.xml"),120),
+    fw:{vendor,version:clip(tx(root,"version"),20),host:clip([tx(sys,"hostname"),tx(sys,"domain")].filter(Boolean).join("."),120),
+      gui:+tx(path(sys,"webgui"),"port")||(tx(path(sys,"webgui"),"protocol")==="http"?80:443),ssh:+tx(path(sys,"ssh"),"port")||22},
+    ifaces:[],aliases:[],rules:[],nat:[],warn};
+  for(const e of kid(root,"interfaces")?.children||[]){
+    if(!/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(e.nodeName))continue;
+    const ip=tx(e,"ipaddr");
+    M.ifaces.push({id:e.nodeName,name:clip(tx(e,"descr")||e.nodeName.toUpperCase(),40),ip:clip(ip,60),subnet:clip(tx(e,"subnet"),4),
+      wan:e.nodeName==="wan"||!!tx(e,"gateway")||/^(dhcp|pppoe|pptp|l2tp)$/i.test(ip)});
+  }
+  const each=(list,fn,what)=>list.forEach((e,i)=>{
+    try{const o=fn(e);if(o)o.n=i+1,fn.out.push(o);}catch(x){if(!x.code)throw x;warn.push(L(`${what} ${i+1} descartada: `,`${what} ${i+1} skipped: `)+x.message);}});
+  const pushTo=(fn,out)=>(fn.out=out,fn);
+  each(kids(kid(root,"aliases"),"alias"),pushTo(e=>aliasOf(e,false),M.aliases),"Alias");
+  each(kids(path(root,"OPNsense","Firewall","Alias","aliases"),"alias"),pushTo(e=>aliasOf(e,true),M.aliases),"Alias");
+  const fr=kids(kid(root,"filter"),"rule");
+  if(fr.length>MAXR)throw bad("many","Más de 20 000 reglas: no se procesa.","More than 20,000 rules: refused.");
+  each(fr,pushTo(ruleOf,M.rules),L("Regla","Rule"));
+  each(kids(kid(root,"nat"),"rule"),pushTo(natOf,M.nat),"NAT");
+  if(kids(path(root,"OPNsense","Firewall","Filter","rules"),"rule").length)
+    warn.push(L("Hay reglas del formato nuevo de OPNsense (Firewall › Reglas automatizadas) que esta versión no revisa.","There are rules in OPNsense's new format (Firewall › Automation rules) that this version doesn't check."));
+  const AL=new Map(M.aliases.map(a=>[a.name,a]));
+  const seq={};
+  M.rules.forEach((r,i)=>{r.id="r"+i;r.seq=seq[r.floating?"*":r.iface]=(seq[r.floating?"*":r.iface]||0)+1;
+    for(const a of [r.src,r.dst])try{a.ports=resolvePorts(a.praw,AL,true);}catch(x){a.ports="?";warn.push(L("Regla ","Rule ")+r.n+": "+x.message);}});
+  M.nat.forEach((n,i)=>{n.id="n"+i;n.seq=i+1;for(const a of [n.src,n.dst])try{a.ports=resolvePorts(a.praw,AL,true);}catch(x){a.ports="?";warn.push("NAT "+n.n+": "+x.message);}});
+  M.aliases.forEach((a,i)=>a.id="a"+i);
+  // uso de cada alias: se cuenta en todo el XML (también rutas, VPN, NAT saliente…), salvo su propia definición
+  const cnt=new Map();
+  for(const el of doc.getElementsByTagName("*")){
+    if(el.children.length||el.nodeName==="name"&&el.parentNode.nodeName==="alias")continue;
+    for(const t of el.textContent.split(/[\s,]+/))if(AL.has(t))cnt.set(t,(cnt.get(t)||0)+1);
+  }
+  M.aliases.forEach(a=>a.refs=cnt.get(a.name)||0);
+  return M;
+}
+
+/* ================= motor de hallazgos ================= */
+const SEVS=[4,3,2,1];
+const SEVN={4:["Crítica","Critical"],3:["Alta","High"],2:["Media","Medium"],1:["Baja","Low"]};
+const sevName=s=>L(...SEVN[s]);
+/* servicios de administración o inseguros: abiertos a cualquier origen = crítica */
+const SVC=[[3389,"tcp","RDP"],[445,"tcp","SMB"],[139,"tcp","NetBIOS"],[135,"tcp","RPC"],[23,"tcp","Telnet"],
+  [1433,"tcp","SQL Server"],[3306,"tcp","MySQL"],[5432,"tcp","PostgreSQL"],[1521,"tcp","Oracle"],[27017,"tcp","MongoDB"],[6379,"tcp","Redis"],
+  [5900,"tcp","VNC"],[5985,"tcp","WinRM"],[5986,"tcp","WinRM"],[161,"udp","SNMP"],[8291,"tcp","Winbox"],
+  [5000,"tcp","NAS (DSM)"],[5001,"tcp","NAS (DSM)"],[554,"tcp","RTSP"],[37777,"tcp","DVR (Dahua)"],[8000,"tcp","DVR (Hikvision)"]];
+const VPNP=[[500,500],[4500,4500],[1194,1194],[51820,51820]];
+const protoHas=(p,x)=>p==="any"||p.split("/").includes(x);
+const hits=(P,n)=>P===null||Array.isArray(P)&&P.some(([a,b])=>a<=n&&n<=b);
+const width=P=>P===null?65535:P.reduce((s,[a,b])=>s+b-a+1,0);
+const showP=P=>P===null?"*":P.map(([a,b])=>a===b?a:a+"-"+b).join(", ");
+function restricted(a,M){
+  if(a.any||a.not)return false;
+  if(a.kind==="addr")return !/\/0$/.test(a.v);
+  if(a.kind==="alias"){const al=M.aliases.find(x=>x.name===a.v);
+    return !!al&&/^(host|network|networkgroup)$/.test(al.type)&&al.items.length>0&&!al.items.some(i=>/\/0$/.test(i));}
+  return false;   // redes de interfaz ("WAN net") y similares: no son IPs concretas
+}
+const isVpn=r=>/^(esp|ah|gre)$/.test(r.proto)||r.proto==="udp"&&Array.isArray(r.dst.ports)&&r.dst.ports.every(([a,b])=>VPNP.some(([x,y])=>x<=a&&b<=y));
+const srcTxt=(a,M)=>restricted(a,M)?[`solo desde ${a.v}`,`only from ${a.v}`]:["a cualquier origen","to any source"];
+/* exposición de una regla de la WAN (fw=true) o de un NAT (fw=false); null si no expone nada reseñable */
+function expose(o,M,fw){
+  const p=o.proto,D=o.dst.ports;
+  if(!(p==="any"||protoHas(p,"tcp")||protoHas(p,"udp")))return null;
+  if(D==="?")return {sev:1,code:"unk",why:[`No se puede saber qué puertos abre («${o.dst.praw}»): revísala a mano.`,`Can't tell which ports it opens ("${o.dst.praw}"): check it by hand.`]};
+  const S=srcTxt(o.src,M),down=restricted(o.src,M)?1:0,to=fw?"":` → ${o.target}`;
+  if(o.src.any&&!o.src.not&&D===null&&(!fw||o.dst.any&&!o.dst.not))
+    return {sev:4,code:"any",why:fw?["Desde la WAN se permite todo: cualquier origen, destino y puerto.","Everything is allowed from the WAN: any source, destination and port."]
+      :[`Redirige todos los puertos${to} desde cualquier origen.`,`Forwards every port${to} from any source.`]};
+  const names=SVC.filter(([n,pr])=>protoHas(p,pr)&&hits(D,n)).map(s=>s[2]);
+  if(fw&&(o.dst.any&&!o.dst.not||o.dst.kind==="self")&&protoHas(p,"tcp")){
+    if(hits(D,M.fw.gui))names.push(L("web del firewall","firewall web UI"));
+    if(hits(D,M.fw.ssh))names.push(L("SSH del firewall","firewall SSH"));
+  }
+  const u=[...new Set(names)],list=u.slice(0,6).join(", ")+(u.length>6?"…":"");
+  let x=null;
+  if(u.length)x={sev:4,code:"svc",why:[`Abre ${list}${to} ${S[0]}.`,`Opens ${list}${to} ${S[1]}.`]};
+  else if(protoHas(p,"tcp")&&(hits(D,22)||hits(D,21)))x={sev:3,code:"ssh",why:[`Abre ${hits(D,22)?"SSH":"FTP"}${to} ${S[0]}.`,`Opens ${hits(D,22)?"SSH":"FTP"}${to} ${S[1]}.`]};
+  else if(width(D)>100)x={sev:3,code:"range",why:[`Abre ${width(D)} puertos (${showP(D)})${to} ${S[0]}.`,`Opens ${width(D)} ports (${showP(D)})${to} ${S[1]}.`]};
+  else if(!fw&&!down)x={sev:3,code:"open",why:[`Publica ${o.target}:${o.lport||showP(D)} en Internet sin limitar el origen.`,`Publishes ${o.target}:${o.lport||showP(D)} on the Internet without limiting the source.`]};
+  if(x)x.sev=Math.max(1,x.sev-down);
+  return x;
+}
+const cov4=(a,b)=>{   // ¿la red a contiene la red b? (IPv4 literal)
+  const p=s=>{const [ip,m]=s.split("/");const o=ip.split(".").map(Number);return [((o[0]<<24)|(o[1]<<16)|(o[2]<<8)|o[3])>>>0,m===undefined?32:+m];};
+  if(!IP4.test(a)||!IP4.test(b))return false;
+  const [x,mx]=p(a),[y,my]=p(b);if(mx>my)return false;
+  const mask=mx===0?0:(~0<<(32-mx))>>>0;return ((x&mask)>>>0)===((y&mask)>>>0);
+};
+const addrCov=(a,b)=>a.any&&!a.not||!a.any&&!b.any&&a.not===b.not&&(a.kind===b.kind&&a.v===b.v||!a.not&&a.kind==="addr"&&b.kind==="addr"&&cov4(a.v,b.v));
+const portCov=(A,B)=>A===null||Array.isArray(A)&&Array.isArray(B)&&B.every(([a,b])=>A.some(([x,y])=>x<=a&&b<=y));
+const protoCov=(a,b)=>a==="any"||a===b||a==="tcp/udp"&&(b==="tcp"||b==="udp");
+function covers(A,B){
+  return !A.cond&&(A.ipp==="inet46"||A.ipp===B.ipp)&&protoCov(A.proto,B.proto)&&(!A.icmp||A.icmp===B.icmp)
+    &&addrCov(A.src,B.src)&&addrCov(A.dst,B.dst)&&portCov(A.src.ports,B.src.ports)&&portCov(A.dst.ports,B.dst.ports);
+}
+const adr=a=>a.any?(a.not?"!*":"*"):(a.not?"!":"")+a.v;
+const sigR=r=>[r.iface,r.action,r.ipp,r.proto,adr(r.src),r.src.praw,adr(r.dst),r.dst.praw,r.icmp].join("|");
+const sigN=n=>[n.iface,n.proto,adr(n.src),n.src.praw,adr(n.dst),n.dst.praw,n.target,n.lport].join("|");
+const refTxt=o=>`#${o.seq}${o.descr?` «${o.descr}»`:""}`;
+
+function audit(M){
+  const F=[],add=(sev,code,kind,o,iface,why)=>F.push({sev,code,kind,o,iface,why});
+  const wan=new Set(M.ifaces.filter(i=>i.wan).map(i=>i.id)),onWan=o=>o.ifs.some(i=>wan.has(i));
+  const natIds=new Set(M.nat.map(n=>n.assoc).filter(Boolean));
+  for(const r of M.rules){
+    if(r.disabled){add(1,"off","rule",r,r.iface,["Regla desactivada: si ya no hace falta, bórrala.","Disabled rule: delete it if it's no longer needed."]);continue;}
+    if(!r.descr)add(1,"nodescr","rule",r,r.iface,["Regla sin descripción.","Rule without a description."]);
+    if(r.action==="pass"&&onWan(r)&&r.dir!=="out"){
+      const linked=r.assoc&&natIds.has(r.assoc),x=linked?null:expose(r,M,true);   // la de un NAT se juzga en el NAT
+      if(x)add(x.sev,"wan-"+x.code,"rule",r,r.iface,x.why);
+      if(!r.log&&!isVpn(r))add(2,"wan-nolog","rule",r,r.iface,["Deja pasar tráfico de la WAN sin registrarlo.","Lets WAN traffic in without logging it."]);
+    }else if(r.action==="pass"&&!onWan(r)&&r.dst.any&&!r.dst.not&&r.dst.ports===null&&r.src.ports===null&&r.proto==="any")
+      add(2,"lan-open","rule",r,r.iface,["Sale a Internet sin ningún control: cualquier destino, puerto y protocolo.","Goes out to the Internet unchecked: any destination, port and protocol."]);
+  }
+  // sombreado y duplicadas, dentro de cada interfaz y en orden (las flotantes no entran en la v1)
+  const by=new Map();
+  for(const r of M.rules)if(!r.floating&&!r.disabled)(by.get(r.iface)||by.set(r.iface,[]).get(r.iface)).push(r);
+  for(const list of by.values())for(let j=1;j<list.length;j++){
+    const B=list[j];
+    for(let i=0;i<j;i++){
+      const A=list[i];
+      if(!A.cond&&A.action===B.action&&sigR(A)===sigR(B)){add(1,"dup","rule",B,B.iface,[`Duplicada: igual que la regla ${refTxt(A)}.`,`Duplicate: same as rule ${refTxt(A)}.`]);break;}
+      if(covers(A,B)){const v=A.action==="pass"?["deja pasar","lets through"]:["bloquea","blocks"];
+        add(2,"shadow","rule",B,B.iface,[`Nunca se aplica: la regla ${refTxt(A)}, antes, ya ${v[0]} ese tráfico.`,`Never applies: rule ${refTxt(A)}, above it, already ${v[1]} that traffic.`]);break;}
+    }
+  }
+  for(const n of M.nat){
+    if(n.disabled){add(1,"nat-off","nat",n,n.iface,["NAT desactivado: si ya no hace falta, bórralo.","Disabled NAT: delete it if it's no longer needed."]);continue;}
+    if(!onWan(n))continue;
+    const x=expose(n,M,false);
+    if(x)add(x.sev,"nat-"+x.code,"nat",n,n.iface,x.why);
+  }
+  const BUILTIN=/^(__.*|bogons|bogonsv6|sshlockout|virusprot|bogons_v6)$/;
+  for(const a of M.aliases){
+    if(BUILTIN.test(a.name))continue;
+    if(/^(host|network|port|networkgroup)$/.test(a.type)&&!a.items.length)add(1,"alias-empty","alias",a,"",["Alias vacío.","Empty alias."]);
+    else if(!a.refs)add(1,"alias-unused","alias",a,"",["Alias que no se usa en ningún sitio.","Alias not used anywhere."]);
+  }
+  const ord=o=>o.kind==="alias"?2e6:o.kind==="nat"?1e6:0;
+  return F.sort((a,b)=>b.sev-a.sev||ord(a)-ord(b)||(a.o.n||0)-(b.o.n||0));
+}
+const countSev=F=>{const c={4:0,3:0,2:0,1:0};F.forEach(f=>c[f.sev]++);return c;};
+
+/* ================= comparar dos config.xml ================= */
+function pair(A,B,key,sig){
+  const used=new Set(),pairs=[],added=[];
+  const byKey=new Map(A.filter(a=>a.key).map(a=>[a.key,a]));
+  const rest=[];
+  for(const b of B){const a=b.key&&byKey.get(b.key);if(a&&!used.has(a)){used.add(a);pairs.push([a,b]);}else rest.push(b);}
+  for(const b of rest){const a=A.find(x=>!used.has(x)&&sig(x)===sig(b));if(a){used.add(a);pairs.push([a,b]);}else added.push(b);}
+  return {pairs,added,removed:A.filter(a=>!used.has(a))};
+}
+function diffFields(a,b,isR){
+  const f=[];
+  if((isR?sigR(a):sigR(a))!==(isR?sigR(b):sigR(b))&&isR)f.push(L("contenido","content"));
+  if(!isR&&sigN(a)!==sigN(b))f.push(L("contenido","content"));
+  if(a.disabled!==b.disabled)f.push(b.disabled?L("desactivada","disabled"):L("activada","enabled"));
+  if(isR&&a.log!==b.log)f.push(b.log?L("con registro","logging on"):L("sin registro","logging off"));
+  if(a.descr!==b.descr)f.push(L("descripción","description"));
+  return f;
+}
+function compare(MA,MB,FA,FB){
+  const R=pair(MA.rules,MB.rules,"key",sigR),N=pair(MA.nat,MB.nat,"key",sigN);
+  const changed=[...R.pairs.map(([a,b])=>({kind:"rule",a,b,f:diffFields(a,b,true)})),...N.pairs.map(([a,b])=>({kind:"nat",a,b,f:diffFields(a,b,false)}))].filter(x=>x.f.length);
+  const fk=f=>f.code+"|"+f.kind+"|"+(f.kind==="alias"?f.o.name:f.o.key||(f.kind==="nat"?sigN(f.o):sigR(f.o)));
+  const ka=new Set(FA.map(fk)),kb=new Set(FB.map(fk));
+  return {added:[...R.added.map(o=>({kind:"rule",o})),...N.added.map(o=>({kind:"nat",o}))],
+    removed:[...R.removed.map(o=>({kind:"rule",o})),...N.removed.map(o=>({kind:"nat",o}))],changed,
+    fnew:FB.filter(f=>!ka.has(fk(f))),fixed:FA.filter(f=>!kb.has(fk(f)))};
+}
+
+/* ================= interfaz ================= */
+const S={M:null,F:[],C:null,MB:null,sev:new Set(),iface:"",q:"",tab:"rules",only:false,err:""};
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("on"),2600);}
+function openModal(h){$("#modal").innerHTML=h;$("#veil").classList.add("on");}
+function closeModal(){$("#veil").classList.remove("on");}
+const ifName=(M,id)=>id.split(",").map(x=>(M.ifaces.find(i=>i.id===x)||{name:x.toUpperCase()}).name).join(", ");
+const sevChip=s=>`<span class="chip sv${s}"><span class="dot"></span>${esc(sevName(s))}</span>`;
+const where=(f,M)=>f.kind==="alias"?"Alias "+esc(f.o.name):f.kind==="nat"?`NAT #${f.o.seq} · ${esc(ifName(M,f.iface))}`:
+  `${esc(f.o.floating?L("Flotante","Floating"):ifName(M,f.iface))} #${f.o.seq}`;
+const aTxt=a=>esc(adr(a).replace("*",L("cualquiera","any")));
+const pTxt=a=>a.praw?esc(a.praw)+(Array.isArray(a.ports)&&a.ports.length&&a.praw!==showP(a.ports)?` <span class="mut">(${esc(showP(a.ports))})</span>`:""):`<span class="mut">*</span>`;
+
+function staticText(){
+  document.documentElement.lang=LANG;
+  document.title=L("RuleScope — auditor de reglas de firewall","RuleScope — firewall rule auditor");
+  $("#openBtn span").textContent=L("Abrir config.xml","Open config.xml");
+  $("#openBtn").title=L("Abrir o arrastrar el config.xml de pfSense u OPNsense","Open or drop a pfSense or OPNsense config.xml");
+  $("#cmpBtn span").textContent=L("Comparar","Compare");
+  $("#cmpBtn").title=L("Comparar con otro config.xml (el de después)","Compare with another config.xml (the later one)");
+  $("#expBtn span").textContent=L("Exportar","Export");
+  $("#theme").title=L("Cambiar tema","Change theme");
+  $("#ver").textContent="v"+VERSION;$("#ver").title=L("Ver novedades","What's new");
+  $("#ro").textContent=L("Solo lectura · el archivo se lee en el navegador y no sale de tu equipo","Read-only · the file is read in your browser and never leaves your computer");
+  $("#expMenu").innerHTML=`<button data-exp="pdf">${ico("file")}<span>${L("Informe (PDF)","Report (PDF)")}<small>${L("Recuento, hallazgos y todas las reglas","Counts, findings and every rule")}</small></span></button>
+  <button data-exp="csv">${ico("table")}<span>Excel (CSV)<small>${L("Una fila por regla, NAT o alias con hallazgos","One row per rule, NAT or flagged alias")}</small></span></button>`;
+  document.querySelectorAll("#lang button").forEach(b=>b.classList.toggle("on",b.dataset.l===LANG));
+}
+function render(){
+  const M=S.M;
+  $("#cmpBtn").disabled=$("#expBtn").disabled=!M;
+  $("#crumb").textContent=M?M.file:"";
+  if(!M){
+    $("#counts").textContent="";
+    $("#view").innerHTML=`<div class="drop" id="drop"><h2>${L("Arrastra aquí el config.xml","Drop your config.xml here")}</h2>
+      <p>${L("De pfSense u OPNsense. RuleScope revisa las reglas y el NAT y te dice qué queda expuesto a Internet.","From pfSense or OPNsense. RuleScope checks the rules and NAT and tells you what's exposed to the Internet.")}</p>
+      <div class="btns"><button class="b pri" id="pick">${ico("upload")}${L("Elegir archivo","Choose file")}</button><button class="b" id="demo">${L("Cargar ejemplo","Load example")}</button></div>
+      ${S.err?`<div class="err">${esc(S.err)}</div>`:""}
+      <div class="hint"><b>${L("Cómo sacar el config.xml","How to get the config.xml")}</b><ul>
+      <li>pfSense: <i>Diagnostics › Backup &amp; Restore › Download configuration as XML</i>${L(" (sin cifrar)."," (not encrypted).")}</li>
+      <li>OPNsense: <i>System › Configuration › Backups › Download configuration</i>${L(" (sin cifrar)."," (not encrypted).")}</li></ul>
+      ${L("El archivo tiene datos sensibles: RuleScope no lo guarda ni lo envía a ningún sitio; al cerrar la pestaña se olvida.","The file holds sensitive data: RuleScope doesn't store it or send it anywhere; closing the tab forgets it.")}</div></div>`;
+    return;
+  }
+  const c=countSev(S.F);
+  $("#counts").textContent=`${M.rules.length} ${L("reglas","rules")} · ${M.nat.length} NAT · ${S.F.length} ${L("hallazgos","findings")}`;
+  const ifOpts=[...new Set(S.F.map(f=>f.iface).filter(Boolean))];
+  let h=`<div class="head"><div><h1>${esc(M.fw.host||M.file)} <span class="mut" style="font-weight:400">· ${esc(M.fw.vendor)} ${esc(M.fw.version)}</span></h1>
+    <p>${esc(M.file)} · ${M.ifaces.length} ${L("interfaces","interfaces")} (WAN: ${esc(M.ifaces.filter(i=>i.wan).map(i=>i.name).join(", ")||"—")}) · ${M.rules.length} ${L("reglas","rules")} · ${M.nat.length} NAT · ${M.aliases.length} alias</p>
+    ${M.warn.length?`<details class="notes"><summary>${M.warn.length} ${L("avisos al leer el archivo","notes while reading the file")}</summary><ul>${M.warn.slice(0,200).map(w=>`<li>${esc(w)}</li>`).join("")}</ul></details>`:""}</div></div>`;
+  if(S.C)h+=cmpHTML();
+  h+=`<div class="cards">${SEVS.map(s=>`<button class="card sv${s}${S.sev.has(s)?" on":""}${c[s]?"":" zero"}" data-sev="${s}"><b>${c[s]}</b><span><span class="dot"></span>${esc(sevName(s))}</span></button>`).join("")}</div>`;
+  const q=S.q.toLowerCase();
+  const FF=S.F.filter(f=>(!S.sev.size||S.sev.has(f.sev))&&(!S.iface||f.iface===S.iface)&&(!q||(L(...f.why)+" "+(f.o.descr||"")+" "+(f.o.name||"")).toLowerCase().includes(q)));
+  h+=`<h2 class="sec">${L("Hallazgos","Findings")} <span class="n">${FF.length}${FF.length!==S.F.length?" / "+S.F.length:""}</span><span class="tools">
+    <select id="fif"><option value="">${L("Todas las interfaces","All interfaces")}</option>${ifOpts.map(i=>`<option value="${esc(i)}"${S.iface===i?" selected":""}>${esc(ifName(M,i))}</option>`).join("")}</select>
+    <label class="fwrap">${ico("search")}<input id="fq" placeholder="${L("Filtrar…","Filter…")}" value="${esc(S.q)}" autocomplete="off" spellcheck="false"></label></span></h2>
+    <div class="box"><table class="grid"><thead><tr><th>${L("Gravedad","Severity")}</th><th>${L("Dónde","Where")}</th><th>${L("Descripción","Description")}</th><th>${L("Motivo","Reason")}</th></tr></thead><tbody>
+    ${FF.map(f=>`<tr class="click" data-go="${f.o.id}"><td class="nw">${sevChip(f.sev)}</td><td class="nw">${where(f,M)}</td><td class="ds">${esc(f.kind==="alias"?f.o.descr:f.o.descr)}</td><td>${esc(L(...f.why))}</td></tr>`).join("")||
+      `<tr><td colspan="4" class="empty">${S.F.length?L("Ningún hallazgo con estos filtros.","No findings match these filters."):L("Sin hallazgos. 👍","No findings. 👍")}</td></tr>`}</tbody></table></div>`;
+  h+=`<div class="tabs">${[["rules",L("Reglas","Rules"),M.rules.length],["nat","NAT",M.nat.length],["alias","Alias",M.aliases.length]].map(([k,t,n])=>`<button data-tab="${k}" class="${S.tab===k?"on":""}">${t} <span class="mut mono">${n}</span></button>`).join("")}
+    <span class="tools"><label class="ck"><input type="checkbox" id="only"${S.only?" checked":""}>${L("Solo con hallazgos","Only flagged")}</label></span></div>`;
+  h+=`<div class="box">${S.tab==="rules"?rulesHTML():S.tab==="nat"?natHTML():aliasHTML()}</div>`;
+  $("#view").innerHTML=h;
+}
+function marks(){const m=new Map();for(const f of S.F){const x=m.get(f.o.id)||{sev:0,w:[]};x.sev=Math.max(x.sev,f.sev);x.w.push(sevName(f.sev)+": "+L(...f.why));m.set(f.o.id,x);}return m;}
+const mkTd=x=>`<td class="mk nw" title="${esc(x?x.w.join("\n"):"")}">${x?x.w.map((_,i)=>"").join("")+`<span class="chip sv${x.sev}"><span class="dot"></span>${x.w.length>1?x.w.length:""}</span>`:""}</td>`;
+function rulesHTML(){
+  const M=S.M,mk=marks(),groups=new Map();
+  for(const r of M.rules){const g=r.floating?"*":r.iface;(groups.get(g)||groups.set(g,[]).get(g)).push(r);}
+  let h=`<table class="grid"><thead><tr><th>#</th><th></th><th>${L("Acción","Action")}</th><th>Proto</th><th>${L("Origen","Source")}</th><th>${L("Puerto","Port")}</th><th>${L("Destino","Destination")}</th><th>${L("Puerto","Port")}</th><th>Log</th><th>${L("Descripción","Description")}</th></tr></thead><tbody>`;
+  let any=false;
+  for(const [g,list] of groups){
+    const rows=list.filter(r=>!S.only||mk.has(r.id));if(!rows.length)continue;any=true;
+    const ifo=M.ifaces.find(i=>i.id===g);
+    h+=`<tr class="ifh"><td colspan="10">${esc(g==="*"?L("Flotantes","Floating"):ifName(M,g))}${ifo&&ifo.wan?`<span class="tag">WAN</span>`:""}<span class="mut" style="font-weight:400;margin-left:8px">${rows.length}</span></td></tr>`;
+    h+=rows.map(r=>{const x=mk.get(r.id);return `<tr id="${r.id}" class="${r.disabled?"off ":""}${x?"f"+x.sev:""}"><td class="mono nw">${r.seq}</td>${mkTd(x)}
+      <td class="nw act-${r.action}">${esc(r.action)}${r.floating?` <span class="mut">${esc(ifName(M,r.iface))}</span>`:""}</td><td class="nw mono">${esc(r.proto)}${r.ipp!=="inet"?` <span class="mut">${esc(r.ipp)}</span>`:""}</td>
+      <td class="mono">${aTxt(r.src)}</td><td class="mono">${pTxt(r.src)}</td><td class="mono">${aTxt(r.dst)}</td><td class="mono">${pTxt(r.dst)}</td>
+      <td>${r.log?"✓":""}</td><td class="ds">${esc(r.descr)}</td></tr>`;}).join("");
+  }
+  return h+(any?"":`<tr><td colspan="10" class="empty">${L("Nada que mostrar.","Nothing to show.")}</td></tr>`)+"</tbody></table>";
+}
+function natHTML(){
+  const M=S.M,mk=marks(),rows=M.nat.filter(n=>!S.only||mk.has(n.id));
+  return `<table class="grid"><thead><tr><th>#</th><th></th><th>${L("Interfaz","Interface")}</th><th>Proto</th><th>${L("Origen","Source")}</th><th>${L("Destino","Destination")}</th><th>${L("Puerto","Port")}</th><th>${L("Equipo interno","Internal host")}</th><th>${L("Puerto interno","Internal port")}</th><th>${L("Descripción","Description")}</th></tr></thead><tbody>
+  ${rows.map(n=>{const x=mk.get(n.id);return `<tr id="${n.id}" class="${n.disabled?"off ":""}${x?"f"+x.sev:""}"><td class="mono">${n.seq}</td>${mkTd(x)}<td class="nw">${esc(ifName(M,n.iface))}</td><td class="mono">${esc(n.proto)}</td>
+    <td class="mono">${aTxt(n.src)}</td><td class="mono">${aTxt(n.dst)}</td><td class="mono">${pTxt(n.dst)}</td><td class="mono">${esc(n.target)}</td><td class="mono">${esc(n.lport)}</td><td class="ds">${esc(n.descr)}</td></tr>`;}).join("")
+    ||`<tr><td colspan="10" class="empty">${L("Sin reglas NAT.","No NAT rules.")}</td></tr>`}</tbody></table>`;
+}
+function aliasHTML(){
+  const M=S.M,mk=marks(),rows=M.aliases.filter(a=>!S.only||mk.has(a.id));
+  return `<table class="grid"><thead><tr><th>${L("Nombre","Name")}</th><th></th><th>${L("Tipo","Type")}</th><th>${L("Contenido","Content")}</th><th>${L("Usos","Uses")}</th><th>${L("Descripción","Description")}</th></tr></thead><tbody>
+  ${rows.map(a=>{const x=mk.get(a.id);return `<tr id="${a.id}" class="${x?"f"+x.sev:""}"><td class="mono nw">${esc(a.name)}</td>${mkTd(x)}<td>${esc(a.type)}</td>
+    <td class="mono">${esc(a.items.slice(0,12).join(" "))}${a.items.length>12?` <span class="mut">+${a.items.length-12}</span>`:""}</td><td class="mono">${a.refs}</td><td class="ds">${esc(a.descr)}</td></tr>`;}).join("")
+    ||`<tr><td colspan="6" class="empty">${L("Sin alias.","No aliases.")}</td></tr>`}</tbody></table>`;
+}
+function cmpHTML(){
+  const C=S.C,M=S.M,MB=S.MB;
+  const oTxt=(k,o,MM)=>k==="nat"?`NAT #${o.seq} · ${esc(adr(o.src))} → ${esc(o.dst.praw||"*")} → ${esc(o.target)}`:
+    `${esc(o.floating?L("Flotante","Floating"):ifName(MM,o.iface))} #${o.seq} · <span class="act-${o.action}">${esc(o.action)}</span> ${esc(o.proto)} ${esc(adr(o.src))} → ${esc(adr(o.dst))}${o.dst.praw?":"+esc(o.dst.praw):""}`;
+  const rows=[...C.added.map(x=>`<tr><td class="add nw">+ ${L("nueva","added")}</td><td class="mono">${oTxt(x.kind,x.o,MB)}</td><td class="ds">${esc(x.o.descr)}</td></tr>`),
+    ...C.removed.map(x=>`<tr><td class="del nw">− ${L("quitada","removed")}</td><td class="mono">${oTxt(x.kind,x.o,M)}</td><td class="ds">${esc(x.o.descr)}</td></tr>`),
+    ...C.changed.map(x=>`<tr><td class="chg nw">~ ${esc(x.f.join(", "))}</td><td class="mono">${oTxt(x.kind,x.b,MB)}</td><td class="ds">${esc(x.b.descr)}</td></tr>`)];
+  const fr=(f,cls,t,MM)=>`<tr><td class="${cls} nw">${t}</td><td class="nw">${sevChip(f.sev)} ${where(f,MM)}</td><td>${esc(L(...f.why))}</td></tr>`;
+  return `<div class="cmp"><h3>${ico("diff")}${L("Comparación con","Compared with")} <span class="mono">${esc(MB.file)}</span><span class="sp"></span><button class="b" id="cmpX">${ico("x")}${L("Cerrar","Close")}</button></h3>
+    <div class="kp"><span>${L("Reglas y NAT","Rules and NAT")}: <b class="add">+${C.added.length}</b> <b class="del">−${C.removed.length}</b> <b class="chg">~${C.changed.length}</b></span>
+    <span>${L("Hallazgos","Findings")}: <b class="del">${C.fnew.length}</b> ${L("nuevos","new")} · <b class="add">${C.fixed.length}</b> ${L("resueltos","resolved")}</span>
+    <span class="mut">${L("Antes","Before")}: ${esc(M.file)} → ${L("después","after")}: ${esc(MB.file)}</span></div>
+    ${rows.length?`<table class="grid"><tbody>${rows.join("")}</tbody></table>`:`<p class="mut">${L("Las reglas y el NAT son iguales.","Rules and NAT are identical.")}</p>`}
+    ${C.fnew.length+C.fixed.length?`<table class="grid" style="margin-top:8px"><tbody>${C.fnew.map(f=>fr(f,"del",L("nuevo","new"),MB)).join("")}${C.fixed.map(f=>fr(f,"add",L("resuelto","resolved"),M)).join("")}</tbody></table>`:""}</div>`;
+}
+function goTo(id){
+  const tab={r:"rules",n:"nat",a:"alias"}[id[0]];
+  if(S.tab!==tab||S.only){S.tab=tab;render();}
+  const tr=document.getElementById(id);if(!tr)return;
+  tr.scrollIntoView({block:"center",behavior:"smooth"});tr.classList.add("flash");setTimeout(()=>tr.classList.remove("flash"),1400);
+}
+
+/* ---------- cargar archivos ---------- */
+let cmpNext=false;
+function loadText(text,name,asB){
+  let M;
+  try{M=parseConfig(text,name);}catch(e){if(!e.code)console.error(e);
+    if(asB||S.M){toast(e.message);}else{S.err=e.message;render();}return;}
+  const F=audit(M);
+  if(asB){S.MB=M;S.C=compare(S.M,M,S.F,F);toast(L("Comparación lista","Comparison ready"));}
+  else{Object.assign(S,{M,F,C:null,MB:null,sev:new Set(),iface:"",q:"",tab:"rules",only:false,err:""});}
+  render();$("#main").scrollTop=0;
+}
+function loadFile(f,asB){
+  if(!f)return;
+  if(f.size>MAXB){toast(L("El archivo pasa de 50 MB.","The file is over 50 MB."));return;}
+  f.text().then(t=>loadText(t,f.name,asB),()=>toast(L("No se pudo leer el archivo.","Couldn't read the file.")));
+}
+function pickFile(asB){cmpNext=asB;const i=$("#file");i.value="";i.click();}
+
+/* ---------- exportar ---------- */
+const csvQ=v=>{if(typeof v==="number")return String(v);let t=String(v==null?"":v);if(/^[=+\-@＠\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};   // evita fórmulas al abrirlo en Excel
+function csvText(M,F){
+  const by=new Map();for(const f of F)(by.get(f.o)||by.set(f.o,[]).get(f.o)).push(f);
+  const fx=o=>{const l=by.get(o)||[];return [l.length?sevName(Math.max(...l.map(f=>f.sev))):"",l.map(f=>L(...f.why)).join(" | ")];};
+  const H=[L("Tipo","Type"),L("Interfaz","Interface"),"#",L("Acción","Action"),L("Protocolo","Protocol"),L("Origen","Source"),L("Puerto origen","Source port"),L("Destino","Destination"),L("Puerto destino","Destination port"),L("Equipo interno","Internal host"),L("Descripción","Description"),L("Desactivada","Disabled"),"Log",L("Gravedad","Severity"),L("Hallazgos","Findings")];
+  const rows=[...M.rules.map(r=>[L("Regla","Rule"),r.floating?L("Flotante","Floating")+": "+ifName(M,r.iface):ifName(M,r.iface),r.seq,r.action,r.proto,adr(r.src),r.src.praw,adr(r.dst),r.dst.praw,"",r.descr,r.disabled?L("sí","yes"):"",r.log?L("sí","yes"):"",...fx(r)]),
+    ...M.nat.map(n=>["NAT",ifName(M,n.iface),n.seq,"rdr",n.proto,adr(n.src),n.src.praw,adr(n.dst),n.dst.praw,n.target+(n.lport?":"+n.lport:""),n.descr,n.disabled?L("sí","yes"):"","",...fx(n)]),
+    ...M.aliases.filter(a=>by.has(a)).map(a=>["Alias","",a.name,a.type,"","","","","","",a.descr,"","",...fx(a)])];
+  return "﻿"+[H,...rows].map(r=>r.map(csvQ).join(";")).join("\r\n");
+}
+function deliver(text,name,type){
+  const blob=new Blob([text],{type}),a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  openModal(`<h3>${esc(name)}</h3><div class="body"><textarea id="sv_txt" rows="10" spellcheck="false" readonly></textarea>
+    <div class="mut">${L("Debería haberse descargado ya. Si no (algunos navegadores bloquean las descargas al abrir el HTML desde una carpeta local), cópialo desde aquí.","It should have downloaded already. If not (some browsers block downloads when the HTML is opened from a local folder), copy it from here.")}</div></div>
+    <div class="foot"><button class="b" id="sv_copy">${ico("copy")}${L("Copiar todo","Copy all")}</button><span class="sp"></span><button class="b pri" id="sv_close">${L("Cerrar","Close")}</button></div>`);
+  $("#sv_txt").value=text;
+}
+function expCSV(){deliver(csvText(S.M,S.F),"rulescope-"+(S.M.fw.host||"config").replace(/[^\w.-]+/g,"_")+"-"+todayIso()+".csv","text/csv;charset=utf-8");}
+function expPDF(){
+  const M=S.M,F=S.F,c=countSev(F),mk=marks();
+  let h=`<h1>RuleScope — ${esc(M.fw.host||M.file)}</h1><div class="meta">${esc(M.fw.vendor)} ${esc(M.fw.version)} · ${esc(M.file)} · ${L("informe del","report of")} ${todayIso()} · RuleScope v${VERSION}</div>
+  <div class="kp">${SEVS.map(s=>`<div><b class="p${s}">${c[s]}</b>${esc(sevName(s))}</div>`).join("")}<div><b>${M.rules.length}</b>${L("reglas","rules")}</div><div><b>${M.nat.length}</b>NAT</div></div>
+  <h2>${L("Hallazgos","Findings")} (${F.length})</h2><table><thead><tr><th>${L("Gravedad","Severity")}</th><th>${L("Dónde","Where")}</th><th>${L("Descripción","Description")}</th><th>${L("Motivo","Reason")}</th></tr></thead><tbody>
+  ${F.map(f=>`<tr><td class="p${f.sev}">${esc(sevName(f.sev))}</td><td>${where(f,M)}</td><td>${esc(f.o.descr)}</td><td>${esc(L(...f.why))}</td></tr>`).join("")||`<tr><td colspan="4">${L("Sin hallazgos.","No findings.")}</td></tr>`}</tbody></table>
+  <h2>${L("Reglas","Rules")}</h2><table><thead><tr><th>${L("Interfaz","Interface")}</th><th>#</th><th>${L("Acción","Action")}</th><th>Proto</th><th>${L("Origen","Source")}</th><th>${L("Destino","Destination")}</th><th>${L("Puerto","Port")}</th><th>${L("Descripción","Description")}</th><th>${L("Gravedad","Severity")}</th></tr></thead><tbody>
+  ${M.rules.map(r=>{const x=mk.get(r.id);return `<tr><td>${esc(r.floating?L("Flotante","Floating"):ifName(M,r.iface))}</td><td>${r.seq}</td><td>${esc(r.action)}${r.disabled?" ("+L("desactivada","disabled")+")":""}</td><td>${esc(r.proto)}</td><td>${esc(adr(r.src))}</td><td>${esc(adr(r.dst))}</td><td>${esc(r.dst.praw||"*")}</td><td>${esc(r.descr)}</td><td class="p${x?x.sev:1}">${x?esc(sevName(x.sev)):""}</td></tr>`;}).join("")}</tbody></table>
+  ${M.nat.length?`<h2>NAT</h2><table><thead><tr><th>#</th><th>${L("Interfaz","Interface")}</th><th>Proto</th><th>${L("Origen","Source")}</th><th>${L("Puerto","Port")}</th><th>${L("Equipo interno","Internal host")}</th><th>${L("Descripción","Description")}</th><th>${L("Gravedad","Severity")}</th></tr></thead><tbody>
+  ${M.nat.map(n=>{const x=mk.get(n.id);return `<tr><td>${n.seq}</td><td>${esc(ifName(M,n.iface))}</td><td>${esc(n.proto)}</td><td>${esc(adr(n.src))}</td><td>${esc(n.dst.praw||"*")}</td><td>${esc(n.target)}${n.lport?":"+esc(n.lport):""}</td><td>${esc(n.descr)}${n.disabled?" ("+L("desactivado","disabled")+")":""}</td><td class="p${x?x.sev:1}">${x?esc(sevName(x.sev)):""}</td></tr>`;}).join("")}</tbody></table>`:""}`;
+  $("#print").innerHTML=h;
+  setTimeout(()=>{window.print();toast(L("Elige «Guardar como PDF» en el diálogo","Choose «Save as PDF» in the dialog"));},300);
+}
+
+/* ---------- novedades ---------- */
+const NEWS=[{v:"1.0",d:["27 de noviembre de 2026","November 27, 2026"],items:[
+  ["Auditor de reglas de firewall: arrastra el config.xml de pfSense u OPNsense y te dice qué queda expuesto a Internet, por gravedad.","Firewall rule auditor: drop a pfSense or OPNsense config.xml and it tells you what's exposed to the Internet, by severity."],
+  ["Detecta any → any desde la WAN, servicios de administración abiertos (RDP, SMB, bases de datos, la web o el SSH del firewall, NAS, cámaras), NAT sin limitar el origen, rangos amplios, reglas tapadas, duplicadas, sin registro o sin descripción y alias vacíos o sin usar.","Finds any → any from the WAN, open management services (RDP, SMB, databases, the firewall's web UI or SSH, NAS, cameras), NAT without a source limit, wide port ranges, shadowed, duplicate, unlogged or undescribed rules and empty or unused aliases."],
+  ["Compara dos config.xml: reglas añadidas, quitadas y cambiadas, y hallazgos nuevos y resueltos.","Compares two config.xml files: added, removed and changed rules, plus new and resolved findings."],
+  ["Informe en PDF y CSV para Excel. No guarda el archivo ni se conecta a nada.","PDF report and CSV for Excel. It doesn't store the file or connect anywhere."]]}];
+function openNews(){
+  openModal(`<h3>${L("Novedades de RuleScope","What's new in RuleScope")}</h3><div class="body">${NEWS.map(n=>`<h4>v${n.v} <span class="mut" style="font-weight:400">· ${esc(L(...n.d))}</span></h4><ul>${n.items.map(i=>`<li>${esc(L(...i))}</li>`).join("")}</ul>`).join("")}</div>
+  <div class="foot"><span class="sp"></span><button class="b pri" id="sv_close">${L("Cerrar","Close")}</button></div>`);
+}
+
+/* ---------- eventos ---------- */
+function setTheme(t){document.documentElement.dataset.theme=t;$("#theme use").setAttribute("href",t==="light"?"#sun":"#moon");try{localStorage.setItem(TK,t);}catch(e){}}
+$("#theme").onclick=()=>setTheme(document.documentElement.dataset.theme==="light"?"dark":"light");
+$("#lang").onclick=e=>{const b=e.target.closest("[data-l]");if(!b)return;LANG=b.dataset.l;try{localStorage.setItem(LK,LANG);}catch(x){}
+  if(S.M){S.F=audit(S.M);if(S.MB)S.C=compare(S.M,S.MB,S.F,audit(S.MB));}staticText();render();};
+$("#ver").onclick=openNews;
+$("#openBtn").onclick=()=>pickFile(false);
+$("#cmpBtn").onclick=()=>pickFile(true);
+$("#file").onchange=e=>loadFile(e.target.files[0],cmpNext);
+$("#expBtn").onclick=e=>{const m=$("#expMenu"),r=e.currentTarget.getBoundingClientRect();m.style.top=r.bottom+4+"px";m.style.left=Math.max(8,r.right-280)+"px";m.classList.toggle("on");e.stopPropagation();};
+$("#expMenu").onclick=e=>{const b=e.target.closest("[data-exp]");if(!b)return;$("#expMenu").classList.remove("on");({pdf:expPDF,csv:expCSV})[b.dataset.exp]();};
+document.addEventListener("click",e=>{if(!e.target.closest("#expMenu"))$("#expMenu").classList.remove("on");});
+$("#veil").onclick=e=>{if(e.target.id==="veil"||e.target.closest("#sv_close"))closeModal();
+  if(e.target.closest("#sv_copy")){const t=$("#sv_txt");t.select();navigator.clipboard?.writeText(t.value).then(()=>toast(L("Copiado","Copied")),()=>document.execCommand("copy"));}};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal();});
+$("#view").addEventListener("click",e=>{
+  const t=e.target;
+  if(t.closest("#pick"))return pickFile(false);
+  if(t.closest("#demo"))return loadText($("#sample").textContent.trim(),"pfsense-pyme.xml",false);
+  if(t.closest("#cmpX")){S.C=S.MB=null;return render();}
+  const sv=t.closest("[data-sev]");if(sv){const s=+sv.dataset.sev;S.sev.has(s)?S.sev.delete(s):S.sev.add(s);return render();}
+  const tb=t.closest("[data-tab]");if(tb){S.tab=tb.dataset.tab;return render();}
+  const go=t.closest("[data-go]");if(go)return goTo(go.dataset.go);
+});
+$("#view").addEventListener("change",e=>{
+  if(e.target.id==="fif"){S.iface=e.target.value;render();}
+  if(e.target.id==="only"){S.only=e.target.checked;render();}
+});
+$("#view").addEventListener("input",e=>{if(e.target.id!=="fq")return;S.q=e.target.value;const p=e.target.selectionStart;render();const i=$("#fq");i.focus();i.setSelectionRange(p,p);});
+let dragN=0;
+addEventListener("dragenter",e=>{e.preventDefault();dragN++;document.body.classList.add("over");});
+addEventListener("dragleave",()=>{if(--dragN<=0){dragN=0;document.body.classList.remove("over");}});
+addEventListener("dragover",e=>e.preventDefault());
+addEventListener("drop",e=>{e.preventDefault();dragN=0;document.body.classList.remove("over");loadFile(e.dataTransfer.files[0],false);});
+
+/* ---------- comprobación automática (abrir con #selftest) ---------- */
+function selftest(){
+  let n=0;const f=[],ok=(c,m)=>{n++;if(!c)f.push(m);};
+  const sample=$("#sample").textContent.trim();
+  const M=parseConfig(sample,"pfsense-pyme.xml"),F=audit(M);
+  ok(M.fw.vendor==="pfSense"&&M.fw.host==="fw-oficina.ejemplo.lan"&&M.fw.gui===8443&&M.fw.ssh===22,"fw");
+  ok(M.ifaces.length===3&&M.ifaces.filter(i=>i.wan).length===1,"ifaces");
+  ok(M.rules.length===14&&M.nat.length===4&&M.aliases.length===5&&!M.warn.length,"counts");
+  ok(!JSON.stringify(M).includes("<"),"model-clean");
+  const has=(d,code,sev)=>F.some(x=>(x.o.descr===d||x.o.name===d)&&x.code===code&&x.sev===sev);
+  ok(has("Escritorio remoto servidor","nat-svc",4),"nat-rdp");
+  ok(has("Web corporativa","nat-open",3),"nat-open");
+  ok(has("NAS desde Murcia","nat-svc",3),"nat-nas-down");
+  ok(has("FTP antiguo","nat-off",1),"nat-off");
+  ok(!F.some(x=>x.o.descr==="OpenVPN teletrabajo"),"vpn");
+  ok(!F.some(x=>x.o.descr==="NAT Escritorio remoto servidor"),"nat-linked");
+  ok(has("Acceso remoto a la web del firewall","wan-svc",4),"wan-gui");
+  ok(has("SSH desde Murcia","wan-svc",3),"wan-ssh-down");
+  ok(has("Centralita VoIP (RTP)","wan-range",3)&&has("Centralita VoIP (RTP)","wan-nolog",2),"wan-range");
+  ok(has("Base de datos para la gestoría","wan-svc",3),"wan-db-down");
+  ok(has("Web corporativa (copia)","dup",1),"dup");
+  ok(has("Prueba proveedor - QUITAR","wan-any",4),"wan-any");
+  ok(has("Default allow LAN to any rule","lan-open",2),"lan-open");
+  ok(has("Bloquear SMTP saliente","shadow",2),"shadow");
+  ok(has("Antiguo: bloqueo P2P","off",1),"off");
+  ok(F.some(x=>x.o.iface==="opt1"&&x.code==="nodescr"),"nodescr");
+  ok(has("VIEJO_SERVIDOR","alias-empty",1)&&has("SIN_USO","alias-unused",1)&&!F.some(x=>x.o.name==="OFICINA_REMOTA"),"alias");
+  const c=countSev(F);ok(c[4]===3&&c[3]===5&&c[2]===3&&c[1]===6,"sev-total "+JSON.stringify(c));
+  // rechazos del importador
+  const rej=(t,code)=>{try{parseConfig(t,"x");return false;}catch(e){return e.code===code;}};
+  ok(rej("","empty")&&rej("<pfsense><a></pfsense>","xml")&&rej("<foo/>","root"),"rej-basic");
+  ok(rej('<?xml version="1.0"?><!DOCTYPE p [<!ENTITY a "x">]><pfsense>&a;</pfsense>',"dtd"),"rej-dtd");
+  ok(rej("---- BEGIN config.xml ----\nabc\n---- END config.xml ----","enc"),"rej-enc");
+  const W=parseConfig('<pfsense><interfaces><wan><ipaddr>dhcp</ipaddr></wan></interfaces><filter><rule><type>pass</type><interface>wan</interface><source><any/></source><destination><any/><port>70000</port></destination></rule><rule><type>pass</type><interface>wan</interface><source><address>1.2.3.4"&lt;x</address></source></rule><rule><type>allow</type><interface>wan</interface></rule></filter></pfsense>',"w");
+  ok(M&&W.rules.length===1&&W.rules[0].dst.ports==="?"&&W.warn.length===3,"invalid-fields");
+  ok(audit(W).some(x=>x.code==="wan-unk"),"unk");
+  // OPNsense
+  const O=parseConfig(`<opnsense><system><ssh><port>2222</port></ssh></system><interfaces><wan><ipaddr>pppoe</ipaddr></wan><lan><ipaddr>10.0.0.1</ipaddr></lan></interfaces>
+<filter><rule uuid="2f1d0c4e-8a11-4d0b-9f00-000000000001"><type>pass</type><interface>wan</interface><protocol>udp</protocol><source><any>1</any></source><destination><network>wanip</network><port>51820</port></destination><log>1</log><descr>WG</descr></rule>
+<rule><type>pass</type><interface>wan</interface><protocol>tcp</protocol><source><address>SOPORTE</address></source><destination><network>wanip</network><port>2222</port></destination><log>1</log><descr>SSH soporte</descr></rule></filter>
+<OPNsense><Firewall><Alias><aliases><alias><enabled>1</enabled><name>SOPORTE</name><type>host</type><content>198.51.100.7
+198.51.100.8</content></alias></aliases></Alias><Filter><rules><rule uuid="x"/></rules></Filter></Firewall></OPNsense></opnsense>`,"o");
+  const FO=audit(O);
+  ok(O.fw.vendor==="OPNsense"&&O.rules[0].key.length===36&&O.aliases[0].items.length===2,"opn-parse");
+  ok(FO.length===1&&FO[0].code==="wan-svc"&&FO[0].sev===3,"opn-audit");
+  ok(O.warn.length===1,"opn-mvc-warn");
+  // comparar
+  const B=parseConfig(sample.replace(/<rule>\s*<tracker>1000000109<\/tracker>[\s\S]*?<\/rule>/,"").replace("<descr>Centralita VoIP (RTP)</descr>","<log></log><descr>Centralita VoIP (RTP)</descr>"),"b");
+  const C=compare(M,B,F,audit(B));
+  ok(C.removed.length===1&&C.added.length===0&&C.changed.length===1&&C.changed[0].f.length===1,"cmp-rules");
+  ok(C.fixed.length===2&&C.fnew.length===0&&C.fixed.some(x=>x.code==="wan-any")&&C.fixed.some(x=>x.code==="wan-nolog"),"cmp-findings");
+  // auxiliares
+  ok(csvQ("=1+1")==="\"'=1+1\""&&csvQ("+a")[1]==="'"&&csvQ("-a")[1]==="'"&&csvQ("@a")[1]==="'"&&csvQ("＠a")[1]==="'"&&csvQ(-3)==="-3","csv");
+  ok(csvText(M,F).split("\r\n").length===1+14+4+2,"csv-rows");
+  ok(cov4("192.168.0.0/16","192.168.10.0/24")&&!cov4("192.168.10.0/24","192.168.0.0/16")&&cov4("0.0.0.0/0","8.8.8.8"),"cidr");
+  ok(JSON.stringify(resolvePorts("PUERTOS_WEB 8000:8010",new Map(M.aliases.map(a=>[a.name,a])),true))==="[[80,80],[443,443],[8000,8010]]","ports");
+  ok(esc('<img src=x onerror=1>')==="&lt;img src=x onerror=1&gt;","esc");
+  document.title=f.length?`RuleScope selftest: FALLA ${f.length}/${n} ${f.join(",")}`:`RuleScope selftest: OK ${n}`;
+  toast(document.title);
+}
+
+/* ---------- arranque ---------- */
+let th=null;try{th=localStorage.getItem(TK);}catch(e){}
+setTheme(th==="light"||th==="dark"?th:matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");
+staticText();render();
+try{const v=localStorage.getItem(VK);if(v&&v!==VERSION)openNews();localStorage.setItem(VK,VERSION);}catch(e){}
+if(location.hash==="#selftest")try{selftest();}catch(e){document.title="RuleScope selftest: FALLA excepción "+e.message;console.error(e);}
+</script>
+</body>
+</html>
