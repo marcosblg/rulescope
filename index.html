@@ -203,7 +203,7 @@ html[data-theme="light"] #veil{background:#18181b33}
 <div id="veil"><div class="modal" id="modal"></div></div>
 <div id="toast"></div>
 <div id="print"></div>
-<input type="file" id="file" accept=".xml,text/xml,application/xml" hidden>
+<input type="file" id="fileIn" accept=".xml,text/xml,application/xml" hidden>
 
 <script type="text/plain" id="sample"><?xml version="1.0"?>
 <!-- Configuración inventada para pruebas de RuleScope. IPs de documentación (RFC 5737). -->
@@ -761,7 +761,7 @@ function loadFile(f,asB){
   if(f.size>MAXB){toast(L("El archivo pasa de 50 MB.","The file is over 50 MB."));return;}
   f.text().then(t=>loadText(t,f.name,asB),()=>toast(L("No se pudo leer el archivo.","Couldn't read the file.")));
 }
-function pickFile(asB){cmpNext=asB;const i=$("#file");i.value="";i.click();}
+function pickFile(asB){cmpNext=asB;const i=$("#fileIn");i.value="";i.click();}
 
 /* ---------- exportar ---------- */
 const csvQ=v=>{if(typeof v==="number")return String(v);let t=String(v==null?"":v);if(/^[=+\-@＠\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};   // evita fórmulas al abrirlo en Excel
@@ -816,7 +816,7 @@ $("#lang").onclick=e=>{const b=e.target.closest("[data-l]");if(!b)return;LANG=b.
 $("#ver").onclick=openNews;
 $("#openBtn").onclick=()=>pickFile(false);
 $("#cmpBtn").onclick=()=>pickFile(true);
-$("#file").onchange=e=>loadFile(e.target.files[0],cmpNext);
+$("#fileIn").onchange=e=>loadFile(e.target.files[0],cmpNext);
 $("#expBtn").onclick=e=>{const m=$("#expMenu"),r=e.currentTarget.getBoundingClientRect();m.style.top=r.bottom+4+"px";m.style.left=Math.max(8,r.right-280)+"px";m.classList.toggle("on");e.stopPropagation();};
 $("#expMenu").onclick=e=>{const b=e.target.closest("[data-exp]");if(!b)return;$("#expMenu").classList.remove("on");({pdf:expPDF,csv:expCSV})[b.dataset.exp]();};
 document.addEventListener("click",e=>{if(!e.target.closest("#expMenu"))$("#expMenu").classList.remove("on");});

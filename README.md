@@ -4,6 +4,10 @@
 
 **Qué deja pasar tu firewall y qué no debería.** Auditor de reglas de pfSense y OPNsense en un solo archivo HTML. Sin servidor, sin instalación y sin que el `config.xml` salga de tu equipo.
 
+[![RuleScope con el ejemplo incluido: clic para ver el vídeo](docs/captura.png)](docs/demo.mp4)
+
+**[Pruébalo en el navegador](https://marcosblg.github.io/rulescope/)** · [Vídeo de demo (45 s)](docs/demo.mp4)
+
 [RackScope](https://github.com/marcosblg/rackscope) te dice *dónde está* cada equipo, [SubnetScope](https://github.com/marcosblg/subnetscope) *qué IP tiene*, [AssetScope](https://github.com/marcosblg/assetscope) *cuándo caduca su garantía* y [CertScope](https://github.com/marcosblg/certscope) *cuándo caduca su certificado*. RuleScope te dice *qué queda abierto a Internet*.
 
 🌐 En español y en inglés: sale en el idioma de tu navegador y se cambia con el botón **ES / EN**.
