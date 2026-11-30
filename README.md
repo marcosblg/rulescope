@@ -6,7 +6,7 @@
 
 [![RuleScope con el ejemplo incluido: clic para ver el vídeo](docs/captura.png)](docs/demo.mp4)
 
-**[Pruébalo en el navegador](https://marcosblg.github.io/rulescope/)** · [Vídeo de demo (45 s)](docs/demo.mp4)
+**[Pruébalo en el navegador](https://marcosblg.github.io/rulescope/)** · [Vídeo de demo (75 s)](docs/demo.mp4)
 
 [RackScope](https://github.com/marcosblg/rackscope) te dice *dónde está* cada equipo, [SubnetScope](https://github.com/marcosblg/subnetscope) *qué IP tiene*, [AssetScope](https://github.com/marcosblg/assetscope) *cuándo caduca su garantía* y [CertScope](https://github.com/marcosblg/certscope) *cuándo caduca su certificado*. RuleScope te dice *qué queda abierto a Internet*.
 
