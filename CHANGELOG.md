@@ -2,6 +2,10 @@
 
 # Novedades de RuleScope
 
+## v1.1 — 4 de diciembre de 2026
+
+- Vista gráfica: nota de 0 a 100, mapa de lo que queda expuesto a Internet (clic para ir a la regla o NAT) y hallazgos por interfaz con barras de gravedad (clic para filtrar).
+
 ## v1.0 — 27 de noviembre de 2026
 
 - Auditor de reglas de firewall: arrastra el `config.xml` de pfSense u OPNsense y te dice qué queda expuesto a Internet, por gravedad (crítica, alta, media, baja).
@@ -13,6 +17,10 @@
 ---
 
 # RuleScope changelog
+
+## v1.1 — December 4, 2026
+
+- Visual overview: a 0–100 score, a map of what's exposed to the Internet (click to jump to the rule or NAT) and findings by interface with severity bars (click to filter).
 
 ## v1.0 — November 27, 2026
 

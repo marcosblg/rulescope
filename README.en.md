@@ -6,7 +6,7 @@
 
 [![RuleScope with the built-in example: click to watch the video](docs/captura.png)](docs/demo.mp4)
 
-**[Try it in your browser](https://marcosblg.github.io/rulescope/)** · [Demo video (75 s)](docs/demo.mp4)
+**[Try it in your browser](https://marcosblg.github.io/rulescope/)** · [Demo video (37 s)](docs/demo.mp4)
 
 [RackScope](https://github.com/marcosblg/rackscope) tells you *where* each device is, [SubnetScope](https://github.com/marcosblg/subnetscope) *which IP it has*, [AssetScope](https://github.com/marcosblg/assetscope) *when its warranty ends* and [CertScope](https://github.com/marcosblg/certscope) *when its certificate expires*. RuleScope tells you *what's open to the Internet*.
 
@@ -18,6 +18,7 @@
    - pfSense: *Diagnostics › Backup & Restore › Download configuration as XML*.
    - OPNsense: *System › Configuration › Backups › Download configuration*.
 2. Open `index.html` and drop the `config.xml` (or click **Load example**).
+3. At the top you get a **0–100 score**, a **map of what's exposed to the Internet** (click a box to jump to its rule or NAT) and **findings by interface**. Below, the full list by severity.
 
 ## What it checks
 

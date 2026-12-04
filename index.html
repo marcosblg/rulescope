@@ -137,6 +137,48 @@ table.grid{width:100%;border-collapse:collapse}
 .cmp .kp b{font-family:var(--m);color:var(--tx)}
 .cmp .grid td,.cmp .grid th{background:transparent}
 .add{color:var(--ok)}.del{color:var(--bad)}.chg{color:var(--warn)}
+/* vista gráfica: nota, mapa de exposición, interfaces */
+.ov{display:grid;grid-template-columns:200px minmax(0,1fr) 250px;gap:10px;margin-top:14px}
+@media (max-width:1000px){.ov{grid-template-columns:1fr}}
+.pn{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px 12px;min-width:0}
+.pn h3{margin:0 0 6px;font-size:11.5px;font-weight:500;color:var(--tx3);text-transform:uppercase;letter-spacing:.4px}
+.gauge{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.gauge svg{width:132px;height:132px}
+.gauge .ring{fill:none;stroke-width:11;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%}
+.gauge .bg{stroke:var(--line)}
+.gauge .sc{font:600 32px var(--m);fill:var(--tx)}
+.gauge .of{font:11px var(--m);fill:var(--tx3)}
+.gauge p{margin:0;color:var(--tx2);font-size:12px}
+.gauge .lv{font-weight:600;font-size:13px}
+.ok{color:var(--ok)}
+svg.map{width:100%;max-width:900px;display:block;margin:0 auto}
+.map text{font-family:var(--f);font-size:12px;fill:var(--tx)}
+.map .sub{font:11px var(--m);fill:var(--tx3)}
+.map .nd{fill:var(--raise);stroke:var(--line2);stroke-width:1.2}
+.map .it{cursor:pointer}
+.map .it rect{fill:var(--raise);stroke:var(--line);stroke-width:1}
+.map .it:hover rect{stroke:currentColor}
+.map .ln{fill:none;stroke:currentColor;stroke-width:1.8;opacity:.85}
+.map .flow{stroke-dasharray:5 7;animation:flow 1s linear infinite}
+.map .ic{fill:none;stroke:var(--tx2);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+@keyframes flow{to{stroke-dashoffset:-12}}
+.ifl{display:flex;flex-direction:column;gap:9px}
+.ifl button{display:grid;grid-template-columns:1fr auto;gap:3px 8px;text-align:left;padding:4px 6px;margin:0 -6px;border-radius:6px}
+.ifl button:hover,.ifl button.on{background:var(--hover)}
+.ifl button.on{box-shadow:inset 2px 0 var(--acc)}
+.ifl .nm{font-weight:500}
+.ifl .nm .tag{font:500 10px var(--f);color:var(--tx3);border:1px solid var(--line2);border-radius:4px;padding:0 4px;margin-left:5px}
+.ifl .ct{font:12px var(--m);color:var(--tx3)}
+.sbar{grid-column:1/-1;display:flex;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.sbar i{display:block;height:100%;transform-origin:left}
+.b4{background:var(--bad)}.b3{background:var(--hi)}.b2{background:var(--warn)}.b1{background:var(--tx3)}
+.anim .sbar i{animation:grow .7s ease-out both}
+.anim .gauge .fg{animation:ring 1s ease-out both}
+.anim .map .it,.anim .map .ln{animation:fade .5s ease-out both}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes ring{from{stroke-dasharray:0 999}}
+@keyframes fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.map .flow,.anim *{animation:none!important}}
 
 #veil{position:fixed;inset:0;background:#0000007a;display:none;align-items:flex-start;justify-content:center;padding:7vh 16px 24px;z-index:70;overflow:auto}
 html[data-theme="light"] #veil{background:#18181b33}
@@ -334,7 +376,7 @@ html[data-theme="light"] #veil{background:#18181b33}
 </pfsense></script>
 <script>
 "use strict";
-const VERSION="1.0",LK="rulescope.lang",TK="rulescope.theme",VK="rulescope.ver";
+const VERSION="1.1",LK="rulescope.lang",TK="rulescope.theme",VK="rulescope.ver";
 let LANG="es";
 try{const s=localStorage.getItem(LK);LANG=s==="en"||s==="es"?s:((navigator.language||"es").toLowerCase().startsWith("es")?"es":"en");}catch(e){}
 const L=(es,en)=>LANG==="en"?en:es;
@@ -677,6 +719,7 @@ function render(){
     <p>${esc(M.file)} · ${M.ifaces.length} ${L("interfaces","interfaces")} (WAN: ${esc(M.ifaces.filter(i=>i.wan).map(i=>i.name).join(", ")||"—")}) · ${M.rules.length} ${L("reglas","rules")} · ${M.nat.length} NAT · ${M.aliases.length} ${L("alias","aliases")}</p>
     ${M.warn.length?`<details class="notes"><summary>${M.warn.length} ${L("avisos al leer el archivo","notes while reading the file")}</summary><ul>${M.warn.slice(0,200).map(w=>`<li>${esc(w)}</li>`).join("")}</ul></details>`:""}</div></div>`;
   if(S.C)h+=cmpHTML();
+  h+=ovHTML(M,c);
   h+=`<div class="cards">${SEVS.map(s=>`<button class="card sv${s}${S.sev.has(s)?" on":""}${c[s]?"":" zero"}" data-sev="${s}"><b>${c[s]}</b><span><span class="dot"></span>${esc(sevName(s))}</span></button>`).join("")}</div>`;
   const q=S.q.toLowerCase();
   const FF=S.F.filter(f=>(!S.sev.size||S.sev.has(f.sev))&&(!S.iface||f.iface===S.iface)&&(!q||(L(...f.why)+" "+(f.o.descr||"")+" "+(f.o.name||"")).toLowerCase().includes(q)));
@@ -689,7 +732,50 @@ function render(){
   h+=`<div class="tabs">${[["rules",L("Reglas","Rules"),M.rules.length],["nat","NAT",M.nat.length],["alias",L("Alias","Aliases"),M.aliases.length]].map(([k,t,n])=>`<button data-tab="${k}" class="${S.tab===k?"on":""}">${t} <span class="mut mono">${n}</span></button>`).join("")}
     <span class="tools"><label class="ck"><input type="checkbox" id="only"${S.only?" checked":""}>${L("Solo con hallazgos","Only flagged")}</label></span></div>`;
   h+=`<div class="box">${S.tab==="rules"?rulesHTML():S.tab==="nat"?natHTML():aliasHTML()}</div>`;
+  $("#view").classList.toggle("anim",!!S.fresh);S.fresh=false;   // animar solo al cargar, no en cada filtro
   $("#view").innerHTML=h;
+}
+/* nota 0..100: cada hallazgo resta según su gravedad */
+const score=c=>Math.max(0,Math.round(100-(15*c[4]+6*c[3]+2*c[2]+.5*c[1])));
+const EXPO=f=>f.kind!=="alias"&&/^(wan|nat)-(?!nolog|off)/.test(f.code);
+function ovHTML(M,c){
+  const sc=score(c),col=sc>=80?"ok":sc>=50?"sv2":"sv4",C=2*Math.PI*48;
+  const lv=sc>=80?L("Bien","Good"):sc>=50?L("Mejorable","Needs work"):L("Expuesto","Exposed");
+  const X=S.F.filter(EXPO),shown=X.slice(0,8);
+  const g=`<div class="pn gauge"><h3>${L("Nota","Score")}</h3><svg viewBox="0 0 120 120" class="${col}"><circle class="ring bg" cx="60" cy="60" r="48"/>
+    <circle class="ring fg" cx="60" cy="60" r="48" stroke="currentColor" stroke-dasharray="${(C*sc/100).toFixed(1)} 999"/>
+    <text class="sc" x="60" y="66" text-anchor="middle">${sc}</text><text class="of" x="60" y="84" text-anchor="middle">/ 100</text></svg>
+    <span class="lv ${col}">${lv}</span><p>${X.length} ${L(X.length===1?"entrada desde Internet":"entradas desde Internet",X.length===1?"way in from the Internet":"ways in from the Internet")}</p></div>`;
+  // mapa: Internet → firewall → lo que queda expuesto
+  const H=Math.max(150,shown.length*40+(X.length>8?30:10)),cy=H/2,x0=336;
+  const tr=(s,n)=>s.length>n?s.slice(0,n-1)+"…":s;
+  let m=`<svg class="map" viewBox="0 0 600 ${H}" role="img" aria-label="${L("Mapa de exposición","Exposure map")}">
+    <circle class="nd" cx="52" cy="${cy}" r="30"/><g class="ic" transform="translate(37 ${cy-15})"><circle cx="15" cy="15" r="12"/><path d="M3 15h24M15 3c-5 6-5 18 0 24M15 3c5 6 5 18 0 24"/></g>
+    <text x="52" y="${cy+48}" text-anchor="middle">Internet</text>
+    <path class="ln" style="color:var(--line2)" d="M82 ${cy}H178"/>
+    <rect class="nd" x="178" y="${cy-28}" width="64" height="56" rx="10"/><g class="ic" transform="translate(194 ${cy-16})"><rect x="0" y="0" width="32" height="32" rx="3"/><path d="M0 11h32M0 21h32M10 0v11M22 0v11M16 11v10M6 21v11M26 21v11"/></g>
+    <text x="210" y="${cy+46}" text-anchor="middle">${esc(tr(M.fw.host||"firewall",22))}</text>`;
+  if(!shown.length)m+=`<g class="ok"><path class="ln" d="M242 ${cy}H${x0}"/><rect x="${x0}" y="${cy-17}" width="250" height="34" rx="8" fill="none" stroke="currentColor"/>
+    <text x="${x0+14}" y="${cy+4}" style="fill:currentColor">${L("Nada expuesto a Internet","Nothing exposed to the Internet")}</text></g>`;
+  shown.forEach((f,i)=>{
+    const o=f.o,y=10+i*40+(H-10-(shown.length*40+(X.length>8?30:10)))/2+16;
+    const nm=f.kind==="nat"?`${o.target}${o.lport?":"+o.lport:""}`:`${adr(o.dst).replace("*",L("todo","all"))}${o.dst.praw?":"+o.dst.praw:""}`;
+    const src=restricted(o.src,M)?L("desde ","from ")+o.src.v:L("cualquier origen","any source");
+    m+=`<g class="sv${f.sev}" style="animation-delay:${.15+i*.08}s"><path class="ln${f.sev>=3?" flow":""}" style="animation-delay:${.15+i*.08}s" d="M242 ${cy}C300 ${cy},276 ${y},${x0} ${y}"/></g>
+      <g class="it sv${f.sev}" data-go="${o.id}" tabindex="0" style="animation-delay:${.2+i*.08}s"><title>${esc(sevName(f.sev)+": "+L(...f.why))}</title>
+      <rect x="${x0}" y="${y-17}" width="260" height="34" rx="8"/><circle cx="${x0+13}" cy="${y}" r="4.5" fill="currentColor"/>
+      <text x="${x0+26}" y="${y-3}">${esc(tr(o.descr||nm,33))}</text><text class="sub" x="${x0+26}" y="${y+11}">${esc(tr((f.kind==="nat"?"NAT → ":"")+nm+" · "+src,36))}</text></g>`;
+  });
+  if(X.length>8)m+=`<text class="sub" x="${x0+14}" y="${H-8}">+${X.length-8} ${L("más en la tabla","more in the table")}</text>`;
+  m+=`</svg>`;
+  // barras por interfaz
+  const by=new Map();for(const f of S.F)if(f.iface){const k=f.iface,x=by.get(k)||{4:0,3:0,2:0,1:0,n:0};x[f.sev]++;x.n++;by.set(k,x);}
+  const ids=[...new Set([...M.ifaces.map(i=>i.id),...by.keys()])],mx=Math.max(1,...[...by.values()].map(x=>x.n));
+  const ifs=ids.map((id,i)=>{const x=by.get(id)||{n:0},ifo=M.ifaces.find(z=>z.id===id),nr=M.rules.filter(r=>r.iface===id).length;
+    return `<button data-if="${esc(id)}" class="${S.iface===id?"on":""}" title="${L("Filtrar los hallazgos de esta interfaz","Filter findings for this interface")}"><span class="nm">${esc(ifName(M,id))}${ifo&&ifo.wan?`<span class="tag">WAN</span>`:""}</span>
+      <span class="ct" title="${nr} ${L("reglas","rules")}">${x.n} ${L("hallazgos","findings")}</span><span class="sbar">${SEVS.map(s=>x[s]?`<i class="b${s}" style="width:${(x[s]/mx*100).toFixed(1)}%;animation-delay:${.1+i*.1}s"></i>`:"").join("")}</span></button>`;}).join("");
+  return `<div class="ov">${g}<div class="pn"><h3>${L("Qué queda expuesto a Internet","What's exposed to the Internet")}</h3>${m}</div>
+    <div class="pn"><h3>${L("Hallazgos por interfaz","Findings by interface")}</h3><div class="ifl">${ifs}</div></div></div>`;
 }
 function marks(){const m=new Map();for(const f of S.F){const x=m.get(f.o.id)||{sev:0,w:[]};x.sev=Math.max(x.sev,f.sev);x.w.push(sevName(f.sev)+": "+L(...f.why));m.set(f.o.id,x);}return m;}
 const mkTd=x=>`<td class="mk nw" title="${esc(x?x.w.join("\n"):"")}">${x?`<span class="chip sv${x.sev}"><span class="dot"></span>${x.w.length>1?x.w.length:""}</span>`:""}</td>`;
@@ -754,7 +840,7 @@ function loadText(text,name,asB){
   const F=audit(M);
   if(asB){S.MB=M;S.C=compare(S.M,M,S.F,F);toast(L("Comparación lista","Comparison ready"));}
   else{Object.assign(S,{M,F,C:null,MB:null,sev:new Set(),iface:"",q:"",tab:"rules",only:false,err:""});}
-  render();$("#main").scrollTop=0;
+  S.fresh=true;render();$("#main").scrollTop=0;
 }
 function loadFile(f,asB){
   if(!f)return;
@@ -798,7 +884,9 @@ function expPDF(){
 }
 
 /* ---------- novedades ---------- */
-const NEWS=[{v:"1.0",d:["27 de noviembre de 2026","November 27, 2026"],items:[
+const NEWS=[{v:"1.1",d:["4 de diciembre de 2026","December 4, 2026"],items:[
+  ["Vista gráfica: nota de 0 a 100, mapa de lo que queda expuesto a Internet (clic para ir a la regla) y hallazgos por interfaz con barras de gravedad.","Visual overview: a 0–100 score, a map of what's exposed to the Internet (click to jump to the rule) and findings by interface with severity bars."]]},
+  {v:"1.0",d:["27 de noviembre de 2026","November 27, 2026"],items:[
   ["Auditor de reglas de firewall: arrastra el config.xml de pfSense u OPNsense y te dice qué queda expuesto a Internet, por gravedad.","Firewall rule auditor: drop a pfSense or OPNsense config.xml and it tells you what's exposed to the Internet, by severity."],
   ["Detecta any → any desde la WAN, servicios de administración abiertos (RDP, SMB, bases de datos, la web o el SSH del firewall, NAS, cámaras), NAT sin limitar el origen, rangos amplios, reglas tapadas, duplicadas, sin registro o sin descripción y alias vacíos o sin usar.","Finds any → any from the WAN, open management services (RDP, SMB, databases, the firewall's web UI or SSH, NAS, cameras), NAT without a source limit, wide port ranges, shadowed, duplicate, unlogged or undescribed rules and empty or unused aliases."],
   ["Compara dos config.xml: reglas añadidas, quitadas y cambiadas, y hallazgos nuevos y resueltos.","Compares two config.xml files: added, removed and changed rules, plus new and resolved findings."],
@@ -830,6 +918,7 @@ $("#view").addEventListener("click",e=>{
   if(t.closest("#demo"))return loadText($("#sample").textContent.trim(),"pfsense-pyme.xml",false);
   if(t.closest("#cmpX")){S.C=S.MB=null;return render();}
   const sv=t.closest("[data-sev]");if(sv){const s=+sv.dataset.sev;S.sev.has(s)?S.sev.delete(s):S.sev.add(s);return render();}
+  const fi=t.closest("[data-if]");if(fi){S.iface=S.iface===fi.dataset.if?"":fi.dataset.if;return render();}
   const tb=t.closest("[data-tab]");if(tb){S.tab=tb.dataset.tab;return render();}
   const go=t.closest("[data-go]");if(go)return goTo(go.dataset.go);
 });
@@ -874,6 +963,8 @@ function selftest(){
   ok(F.some(x=>x.o.iface==="opt1"&&x.code==="nodescr"),"nodescr");
   ok(has("VIEJO_SERVIDOR","alias-empty",1)&&has("SIN_USO","alias-unused",1)&&!F.some(x=>x.o.name==="OFICINA_REMOTA"),"alias");
   const c=countSev(F);ok(c[4]===3&&c[3]===5&&c[2]===3&&c[1]===6,"sev-total "+JSON.stringify(c));
+  ok(score(c)===16&&score({4:0,3:0,2:0,1:0})===100&&score({4:9,3:0,2:0,1:0})===0,"score "+score(c));
+  ok(!F.some(x=>EXPO(x)&&/nolog|off/.test(x.code))&&F.some(x=>EXPO(x)&&x.kind==="nat"),"expo");
   // rechazos del importador
   const rej=(t,code)=>{try{parseConfig(t,"x");return false;}catch(e){return e.code===code;}};
   ok(rej("","empty")&&rej("<pfsense><a></pfsense>","xml")&&rej("<foo/>","root"),"rej-basic");
